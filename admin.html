@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AKUMU (1986) — Moderation Desk</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#090b0a;color:#e6dfc9;font:13px/1.5 "Courier New",Courier,monospace}
+.wrap{max-width:920px;margin:0 auto;padding:32px 20px 64px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:1px solid #9a9e8b33;padding-bottom:14px;margin-bottom:24px}
+h1{margin:0;font-size:18px;letter-spacing:.22em;font-weight:700;color:#f4eedb}
+.eyebrow{font-size:10px;letter-spacing:.24em;color:#a59e8a;text-transform:uppercase}
+.status{font-size:11px;letter-spacing:.12em;color:#a59e8a}
+.status.ok{color:#9fd8a8}
+.status.err{color:#e58a8a}
+#gate{max-width:380px;margin:90px auto;padding:28px 24px;background:#0e1210;border:1px solid #9a9e8b44}
+#gate h2{margin:6px 0 16px;font-size:14px;letter-spacing:.2em}
+input[type=password],select{width:100%;padding:9px 10px;background:#070908;border:1px solid #9a9e8b55;color:#f4eedb;font:12px "Courier New",monospace;letter-spacing:.08em}
+button{padding:8px 14px;background:#141d19;border:1px solid #9a9e8b66;color:#e6dfc9;font:700 11px "Courier New",monospace;letter-spacing:.16em;cursor:pointer;text-transform:uppercase}
+button:hover{border-color:#ebd79a;color:#fff;background:#1e2b24}
+button.danger{border-color:#a84b4b;color:#f2b6b6;background:#241212}
+button.danger:hover{border-color:#ff7b7b;color:#fff;background:#3a1818}
+.tabs{display:flex;gap:8px;margin-bottom:20px}
+.tabs button.active{border-color:#ebd79a;color:#fff;background:#1e2b24}
+.list{display:grid;gap:14px}
+.card{padding:16px;background:#0e1210;border:1px solid #9a9e8b3d}
+.card-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-bottom:8px;border-bottom:1px solid #9a9e8b22;padding-bottom:8px}
+.target{font-size:14px;font-weight:700;letter-spacing:.12em;color:#fff5da}
+.meta{font-size:11px;color:#a59e8a}
+.reason{margin:6px 0;color:#ebd79a;font-size:12px}
+.details{margin:6px 0 10px;color:#d6d0be;font-size:12px;white-space:pre-wrap}
+.shot{display:block;max-width:100%;max-height:280px;margin:10px 0;border:1px solid #9a9e8b44;cursor:pointer}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.actions select{width:auto;min-width:150px}
+.empty{padding:36px 16px;text-align:center;color:#8e8878;border:1px dashed #9a9e8b33;letter-spacing:.12em}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section id="gate">
+    <div class="eyebrow">AKUMU / 1986</div>
+    <h2>MODERATION DESK</h2>
+    <form id="gate-form">
+      <input id="pass-input" type="password" placeholder="ENTER PASSCODE" autocomplete="off" required>
+      <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <span id="gate-err" class="status err"></span>
+        <button type="submit">UNLOCK</button>
+      </div>
+    </form>
+  </section>
+
+  <main id="panel" hidden>
+    <header>
+      <div>
+        <div class="eyebrow">AKUMU / 1986</div>
+        <h1>MODERATION DESK</h1>
+      </div>
+      <div id="mqtt-status" class="status">CONNECTING...</div>
+    </header>
+
+    <div class="tabs">
+      <button id="tab-reports" class="active" type="button">PENDING REPORTS (0)</button>
+      <button id="tab-bans" type="button">ACTIVE BANS (0)</button>
+    </div>
+
+    <div id="reports-list" class="list"></div>
+    <div id="bans-list" class="list" hidden></div>
+  </main>
+</div>
+
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<script>
+(function(){
+  "use strict";
+  const PASS_HASH = "56dfc66c9ad00b2f8e0cd421f228a46a62dd2739b5d92bc54bf38051630dfcb6";
+  const BROKER = "wss://broker.emqx.io:8084/mqtt";
+  const REPORT_PREFIX = "akumu1986/reports/v1/";
+  const BAN_PREFIX = "akumu1986/bans/v1/";
+
+  const $ = id => document.getElementById(id);
+  const reports = new Map();
+  const bans = new Map();
+  let client = null;
+  let activeTab = "reports";
+
+  async function sha256Hex(str){
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  function esc(s){
+    return String(s||"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  }
+
+  function fmtRem(exp){
+    if(!exp) return "PERMANENT";
+    const ms = exp - Date.now();
+    if(ms <= 0) return "EXPIRED";
+    const mins = Math.ceil(ms / 60000);
+    if(mins < 60) return mins + "M LEFT";
+    const hrs = Math.floor(mins / 60);
+    if(hrs < 24) return hrs + "H " + (mins % 60) + "M LEFT";
+    const days = Math.floor(hrs / 24);
+    return days + "D " + (hrs % 24) + "H LEFT";
+  }
+
+  function render(){
+    $("tab-reports").textContent = "PENDING REPORTS (" + reports.size + ")";
+    $("tab-bans").textContent = "ACTIVE BANS (" + bans.size + ")";
+    $("tab-reports").classList.toggle("active", activeTab === "reports");
+    $("tab-bans").classList.toggle("active", activeTab === "bans");
+    $("reports-list").hidden = activeTab !== "reports";
+    $("bans-list").hidden = activeTab !== "bans";
+
+    const rBox = $("reports-list");
+    if(!reports.size){
+      rBox.innerHTML = '<div class="empty">NO PENDING REPORTS</div>';
+    } else {
+      const sorted = [...reports.entries()].sort((a,b) => (b[1].ts||0) - (a[1].ts||0));
+      rBox.innerHTML = sorted.map(([id, r]) => `
+        <div class="card" data-rid="${esc(id)}">
+          <div class="card-head">
+            <span class="target">REPORTED: ${esc(r.targetName || "UNKNOWN")}</span>
+            <span class="meta">BY ${esc(r.reporterName || "GUEST")} · ${r.ts ? new Date(r.ts).toLocaleString() : ""}</span>
+          </div>
+          <div class="reason">REASON: ${esc(r.reason || "Unspecified")}</div>
+          ${r.details ? `<div class="details">${esc(r.details)}</div>` : ""}
+          <div class="meta">DEVICE: ${esc(r.targetDeviceId || "N/A")} · IP HASH: ${esc((r.targetIpHash || "N/A").slice(0, 16))}</div>
+          ${r.image && r.image.startsWith("data:image/") ? `<img class="shot" src="${esc(r.image)}" alt="Report evidence" title="Click to open full image">` : ""}
+          <div class="actions">
+            <select class="ban-dur">
+              <option value="3600000">1 HOUR</option>
+              <option value="86400000" selected>24 HOURS</option>
+              <option value="604800000">7 DAYS</option>
+              <option value="2592000000">30 DAYS</option>
+              <option value="0">PERMANENT</option>
+            </select>
+            <button type="button" class="danger act-ban">IP + DEVICE BAN</button>
+            <button type="button" class="act-dismiss">DISMISS &amp; DELETE</button>
+          </div>
+        </div>
+      `).join("");
+      rBox.querySelectorAll(".shot").forEach(img => img.addEventListener("click", () => window.open(img.src, "_blank")));
+      rBox.querySelectorAll(".card").forEach(card => {
+        const rid = card.dataset.rid;
+        const r = reports.get(rid);
+        card.querySelector(".act-ban").addEventListener("click", () => {
+          const durMs = Number(card.querySelector(".ban-dur").value || 0);
+          const banId = "b_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
+          const payload = {
+            name: r.targetName || "UNKNOWN",
+            deviceId: r.targetDeviceId || "",
+            ipHash: r.targetIpHash || "",
+            reason: r.reason || "Violation",
+            bannedAt: Date.now(),
+            expiresAt: durMs > 0 ? Date.now() + durMs : 0
+          };
+          client.publish(BAN_PREFIX + banId, JSON.stringify(payload), { retain: true, qos: 1 });
+          client.publish(REPORT_PREFIX + rid, "", { retain: true, qos: 1 });
+          reports.delete(rid);
+          render();
+        });
+        card.querySelector(".act-dismiss").addEventListener("click", () => {
+          client.publish(REPORT_PREFIX + rid, "", { retain: true, qos: 1 });
+          reports.delete(rid);
+          render();
+        });
+      });
+    }
+
+    const bBox = $("bans-list");
+    if(!bans.size){
+      bBox.innerHTML = '<div class="empty">NO ACTIVE BANS</div>';
+    } else {
+      const sorted = [...bans.entries()].sort((a,b) => (b[1].bannedAt||0) - (a[1].bannedAt||0));
+      bBox.innerHTML = sorted.map(([id, b]) => `
+        <div class="card" data-bid="${esc(id)}">
+          <div class="card-head">
+            <span class="target">${esc(b.name || "UNKNOWN")}</span>
+            <span class="meta">${esc(fmtRem(b.expiresAt))}</span>
+          </div>
+          <div class="reason">REASON: ${esc(b.reason || "Violation")}</div>
+          <div class="meta">DEVICE: ${esc(b.deviceId || "N/A")} · IP HASH: ${esc((b.ipHash || "N/A").slice(0, 16))}</div>
+          <div class="actions">
+            <button type="button" class="act-unban">UNBAN</button>
+          </div>
+        </div>
+      `).join("");
+      bBox.querySelectorAll(".card").forEach(card => {
+        const bid = card.dataset.bid;
+        card.querySelector(".act-unban").addEventListener("click", () => {
+          client.publish(BAN_PREFIX + bid, "", { retain: true, qos: 1 });
+          bans.delete(bid);
+          render();
+        });
+      });
+    }
+  }
+
+  function connectMqtt(){
+    const st = $("mqtt-status");
+    client = mqtt.connect(BROKER, { clientId: "akumu_admin_" + Math.random().toString(36).slice(2, 8), clean: true });
+    client.on("connect", () => {
+      st.textContent = "CONNECTED";
+      st.className = "status ok";
+      client.subscribe(REPORT_PREFIX + "+");
+      client.subscribe(BAN_PREFIX + "+");
+    });
+    client.on("error", () => { st.textContent = "CONNECTION ERROR"; st.className = "status err"; });
+    client.on("message", (topic, msg) => {
+      const txt = msg.toString().trim();
+      if(topic.startsWith(REPORT_PREFIX)){
+        const id = topic.slice(REPORT_PREFIX.length);
+        if(!txt) reports.delete(id);
+        else { try { reports.set(id, JSON.parse(txt)); } catch {} }
+        render();
+      } else if(topic.startsWith(BAN_PREFIX)){
+        const id = topic.slice(BAN_PREFIX.length);
+        if(!txt) bans.delete(id);
+        else {
+          try {
+            const b = JSON.parse(txt);
+            if(b.expiresAt && b.expiresAt <= Date.now()){
+              client.publish(BAN_PREFIX + id, "", { retain: true, qos: 1 });
+              bans.delete(id);
+            } else {
+              bans.set(id, b);
+            }
+          } catch {}
+        }
+        render();
+      }
+    });
+  }
+
+  $("tab-reports").addEventListener("click", () => { activeTab = "reports"; render(); });
+  $("tab-bans").addEventListener("click", () => { activeTab = "bans"; render(); });
+
+  $("gate-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const h = await sha256Hex($("pass-input").value);
+    if(h === PASS_HASH){
+      $("gate").hidden = true;
+      $("panel").hidden = false;
+      render();
+      connectMqtt();
+    } else {
+      $("gate-err").textContent = "INVALID PASSCODE";
+      $("pass-input").value = "";
+    }
+  });
+})();
+</script>
+</body>
+</html>
