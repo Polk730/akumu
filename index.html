@@ -4895,6 +4895,13 @@ function syncGlobalLeaderboard(){
     });
    });
    c.on("message",(topic,payload)=>{
+    if(topic&&topic.startsWith("akumu1986/bans/v1/")){
+     const bid=topic.slice("akumu1986/bans/v1/".length),txt=payload.toString().trim();
+     if(!txt)window._akumuBans?.delete(bid);
+     else{try{const b=JSON.parse(txt);if(!b.expiresAt||b.expiresAt>Date.now())window._akumuBans?.set(bid,b);else window._akumuBans?.delete(bid)}catch{}}
+     typeof syncBanScreenUI=="function"&&syncBanScreenUI();
+     return;
+    }
     if(topic&&topic.startsWith(USERNAME_TOPIC_PREFIX)){
      const uk=topic.slice(USERNAME_TOPIC_PREFIX.length);
      if(!payload||!payload.length){_claimedUsernames.delete(uk);return}
@@ -5415,7 +5422,8 @@ function getActiveBan(){
  const did=typeof getDeviceId=="function"?getDeviceId():"",iph=window._akumuIpHash||"",now=Date.now();
  for(const[id,b]of window._akumuBans.entries()){
   if(b.expiresAt&&b.expiresAt<=now)continue;
-  if((did&&b.deviceId&&b.deviceId===did)||(iph&&b.ipHash&&b.ipHash===iph))return{id,...b};
+  const curN=(cp||(typeof getSavedUsername=="function"?getSavedUsername():"")||"").trim().toLowerCase();
+  if((did&&b.deviceId&&b.deviceId===did)||(iph&&b.ipHash&&b.ipHash===iph)||(curN&&b.name&&b.name.trim().toLowerCase()===curN))return{id,...b};
  }
  return null;
 }
