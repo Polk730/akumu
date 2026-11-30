@@ -166,6 +166,7 @@ button.danger:hover{border-color:#ff7b7b;color:#fff;background:#3a1818}
           };
           client.publish(BAN_PREFIX + banId, JSON.stringify(payload), { retain: true, qos: 1 });
           client.publish(REPORT_PREFIX + rid, "", { retain: true, qos: 1 });
+          bans.set(banId, payload);
           reports.delete(rid);
           render();
         });
