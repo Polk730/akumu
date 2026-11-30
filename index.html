@@ -4879,7 +4879,7 @@ function syncGlobalLeaderboard(){
    _lbMqtt=c;
    c.on("connect",()=>{
     if(_lbMqtt!==c)return;
-    c.subscribe(["akumu1986/leaderboard/v3/+","akumu1986/leaderboard/v2/+",USERNAME_TOPIC_PREFIX+"+","akumu1986/bans/v1/+"],()=>{
+    c.subscribe(["akumu1986/leaderboard/v3/+","akumu1986/leaderboard/v2/+",USERNAME_TOPIC_PREFIX+"+","akumu1986/bans/v1/+"],()=>{setTimeout(()=>{window._akumuBansSynced=!0,typeof syncBanScreenUI=="function"&&syncBanScreenUI()},2000);
      for(const r of loadSpeedrunLedger()){
       const k=getLeaderboardSlotKey(r);
       if(k&&!isBlockedLeaderboardEntry(r))try{c.publish("akumu1986/leaderboard/v3/"+k,JSON.stringify({...r,id:k,deviceId:k}),{retain:!0,qos:1})}catch{}
@@ -4931,7 +4931,7 @@ function syncGlobalLeaderboard(){
   }catch{}
  });
 }
-setTimeout(()=>{try{syncGlobalLeaderboard()}catch{}},1400);
+setTimeout(()=>{try{syncGlobalLeaderboard()}catch{}},100);
 let lastEscapePB=null;
 function getMyBestTime(isCoop){
  const slot=getLeaderboardSlotKey({deviceId:getDeviceId(),isCoop:!!isCoop});
@@ -5418,12 +5418,26 @@ f("custom-glb-rot")?.addEventListener("click",()=>{Ea.modelRot=((Number(Ea.model
 f("custom-glb-clear")?.addEventListener("click",()=>{Ea.modelUrl="",Ea.modelRot=0,f("custom-glb-url")&&(f("custom-glb-url").value=""),Qe(),charPrev?.sync(),setGlbMsg("Custom avatar cleared."),gl("pickup",0)});
 window._akumuBans=window._akumuBans||new Map;window._akumuIpHash="";
 (async()=>{try{const r=await fetch("https://api.ipify.org?format=json");if(!r.ok)return;const d=await r.json();if(d?.ip&&crypto?.subtle){const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("akumu1986:"+d.ip));window._akumuIpHash=[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");typeof syncBanScreenUI=="function"&&syncBanScreenUI()}}catch{}})();
+const _BAN_CACHE_KEY="akumu_active_ban_v1";
 function getActiveBan(){
  const did=typeof getDeviceId=="function"?getDeviceId():"",iph=window._akumuIpHash||"",now=Date.now();
+ const curN=(cp||(typeof getSavedUsername=="function"?getSavedUsername():"")||"").trim().toLowerCase();
  for(const[id,b]of window._akumuBans.entries()){
   if(b.expiresAt&&b.expiresAt<=now)continue;
-  const curN=(cp||(typeof getSavedUsername=="function"?getSavedUsername():"")||"").trim().toLowerCase();
-  if((did&&b.deviceId&&b.deviceId===did)||(iph&&b.ipHash&&b.ipHash===iph)||(curN&&b.name&&b.name.trim().toLowerCase()===curN))return{id,...b};
+  if((did&&b.deviceId&&b.deviceId===did)||(iph&&b.ipHash&&b.ipHash===iph)||(curN&&b.name&&b.name.trim().toLowerCase()===curN)){
+   const hit={id,...b};
+   try{localStorage.setItem(_BAN_CACHE_KEY,JSON.stringify(hit))}catch{}
+   return hit;
+  }
+ }
+ if(!window._akumuBansSynced){
+  try{
+   const cached=JSON.parse(localStorage.getItem(_BAN_CACHE_KEY)||"null");
+   if(cached&&(!cached.expiresAt||cached.expiresAt>now))return cached;
+   if(cached)localStorage.removeItem(_BAN_CACHE_KEY);
+  }catch{}
+ }else{
+  try{localStorage.removeItem(_BAN_CACHE_KEY)}catch{}
  }
  return null;
 }
@@ -5513,6 +5527,7 @@ f("report-submit")?.addEventListener("click",async e=>{
 });
 if(_A&&_A.createRoom){const _origCR=_A.createRoom.bind(_A);_A.createRoom=function(...args){const b=getActiveBan();if(b){alert(fmtBanNotice(b));return Promise.reject(new Error("Banned"))}return _origCR(...args)}}
 if(_A&&_A.joinRoom){const _origJR=_A.joinRoom.bind(_A);_A.joinRoom=function(...args){const b=getActiveBan();if(b){alert(fmtBanNotice(b));return Promise.reject(new Error("Banned"))}return _origJR(...args)}}
+syncBanScreenUI();
 const openCharCustom=()=>{kq(),f("custom-glb-url")&&(f("custom-glb-url").value=Ea.modelUrl||""),setGlbMsg(""),f("menu-settings-modal").hidden=!0,f("char-custom-modal").hidden=!1,ensureCharPreview()?.start(),f("char-custom-done")?.focus(),gl("wheel",0)};
 const closeCharCustom=(backToSettings=!1)=>{f("char-custom-modal").hidden=!0,gl("pickup",0),backToSettings&&Ce()};
 f("open-char-custom-btn")?.addEventListener("click",openCharCustom);
