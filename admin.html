@@ -62,10 +62,12 @@ button.danger:hover{border-color:#ff7b7b;color:#fff;background:#3a1818}
 
     <div class="tabs">
       <button id="tab-reports" class="active" type="button">PENDING REPORTS (0)</button>
+      <button id="tab-appeals" type="button">APPEALS (0)</button>
       <button id="tab-bans" type="button">ACTIVE BANS (0)</button>
     </div>
 
     <div id="reports-list" class="list"></div>
+    <div id="appeals-list" class="list" hidden></div>
     <div id="bans-list" class="list" hidden></div>
   </main>
 </div>
@@ -78,9 +80,11 @@ button.danger:hover{border-color:#ff7b7b;color:#fff;background:#3a1818}
   const BROKER = "wss://broker.emqx.io:8084/mqtt";
   const REPORT_PREFIX = "akumu1986/reports/v1/";
   const BAN_PREFIX = "akumu1986/bans/v1/";
+  const APPEAL_PREFIX = "akumu1986/appeals/v1/";
 
   const $ = id => document.getElementById(id);
   const reports = new Map();
+  const appeals = new Map();
   const bans = new Map();
   let client = null;
   let activeTab = "reports";
@@ -108,10 +112,13 @@ button.danger:hover{border-color:#ff7b7b;color:#fff;background:#3a1818}
 
   function render(){
     $("tab-reports").textContent = "PENDING REPORTS (" + reports.size + ")";
+    $("tab-appeals").textContent = "APPEALS (" + appeals.size + ")";
     $("tab-bans").textContent = "ACTIVE BANS (" + bans.size + ")";
     $("tab-reports").classList.toggle("active", activeTab === "reports");
+    $("tab-appeals").classList.toggle("active", activeTab === "appeals");
     $("tab-bans").classList.toggle("active", activeTab === "bans");
     $("reports-list").hidden = activeTab !== "reports";
+    $("appeals-list").hidden = activeTab !== "appeals";
     $("bans-list").hidden = activeTab !== "bans";
 
     const rBox = $("reports-list");
@@ -170,6 +177,52 @@ button.danger:hover{border-color:#ff7b7b;color:#fff;background:#3a1818}
       });
     }
 
+    const aBox = $("appeals-list");
+    if(!appeals.size){
+      aBox.innerHTML = '<div class="empty">NO PENDING APPEALS</div>';
+    } else {
+      const sorted = [...appeals.entries()].sort((a,b) => (b[1].ts||0) - (a[1].ts||0));
+      aBox.innerHTML = sorted.map(([id, ap]) => `
+        <div class="card" data-aid="${esc(id)}">
+          <div class="card-head">
+            <span class="target">APPEAL: ${esc(ap.name || "UNKNOWN")}</span>
+            <span class="meta">${ap.ts ? new Date(ap.ts).toLocaleString() : ""}</span>
+          </div>
+          <div class="reason">BAN REASON: ${esc(ap.reason || "Violation")}</div>
+          <div class="details">${esc(ap.message || "(No message)")}</div>
+          <div class="meta">DEVICE: ${esc(ap.deviceId || "N/A")} · IP HASH: ${esc((ap.ipHash || "N/A").slice(0, 16))}</div>
+          <div class="actions">
+            <button type="button" class="act-approve">APPROVE &amp; UNBAN</button>
+            <button type="button" class="danger act-deny">DENY &amp; DELETE</button>
+          </div>
+        </div>
+      `).join("");
+      aBox.querySelectorAll(".card").forEach(card => {
+        const aid = card.dataset.aid;
+        const ap = appeals.get(aid);
+        card.querySelector(".act-approve").addEventListener("click", () => {
+          if(ap.banId){
+            client.publish(BAN_PREFIX + ap.banId, "", { retain: true, qos: 1 });
+            bans.delete(ap.banId);
+          }
+          for(const [bid, b] of [...bans.entries()]){
+            if((ap.deviceId && b.deviceId === ap.deviceId) || (ap.ipHash && b.ipHash === ap.ipHash)){
+              client.publish(BAN_PREFIX + bid, "", { retain: true, qos: 1 });
+              bans.delete(bid);
+            }
+          }
+          client.publish(APPEAL_PREFIX + aid, "", { retain: true, qos: 1 });
+          appeals.delete(aid);
+          render();
+        });
+        card.querySelector(".act-deny").addEventListener("click", () => {
+          client.publish(APPEAL_PREFIX + aid, "", { retain: true, qos: 1 });
+          appeals.delete(aid);
+          render();
+        });
+      });
+    }
+
     const bBox = $("bans-list");
     if(!bans.size){
       bBox.innerHTML = '<div class="empty">NO ACTIVE BANS</div>';
@@ -206,6 +259,7 @@ button.danger:hover{border-color:#ff7b7b;color:#fff;background:#3a1818}
       st.textContent = "CONNECTED";
       st.className = "status ok";
       client.subscribe(REPORT_PREFIX + "+");
+      client.subscribe(APPEAL_PREFIX + "+");
       client.subscribe(BAN_PREFIX + "+");
     });
     client.on("error", () => { st.textContent = "CONNECTION ERROR"; st.className = "status err"; });
@@ -215,6 +269,11 @@ button.danger:hover{border-color:#ff7b7b;color:#fff;background:#3a1818}
         const id = topic.slice(REPORT_PREFIX.length);
         if(!txt) reports.delete(id);
         else { try { reports.set(id, JSON.parse(txt)); } catch {} }
+        render();
+      } else if(topic.startsWith(APPEAL_PREFIX)){
+        const id = topic.slice(APPEAL_PREFIX.length);
+        if(!txt) appeals.delete(id);
+        else { try { appeals.set(id, JSON.parse(txt)); } catch {} }
         render();
       } else if(topic.startsWith(BAN_PREFIX)){
         const id = topic.slice(BAN_PREFIX.length);
@@ -236,6 +295,7 @@ button.danger:hover{border-color:#ff7b7b;color:#fff;background:#3a1818}
   }
 
   $("tab-reports").addEventListener("click", () => { activeTab = "reports"; render(); });
+  $("tab-appeals").addEventListener("click", () => { activeTab = "appeals"; render(); });
   $("tab-bans").addEventListener("click", () => { activeTab = "bans"; render(); });
 
   $("gate-form").addEventListener("submit", async e => {
