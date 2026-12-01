@@ -5584,19 +5584,23 @@ async function parseGlbToGroup(buf){
   off+=len;
  }
  if(!json)throw new Error("Incomplete .glb (missing JSON chunk).");
+ if(!bin&&json.buffers?.[0]?.uri?.startsWith("data:")){
+  const b64=json.buffers[0].uri.split(",")[1]||"";
+  const raw=atob(b64);bin=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)bin[i]=raw.charCodeAt(i);
+ }
  if(json.extensionsRequired?.includes("KHR_draco_mesh_compression"))throw new Error("Draco-compressed .glb not supported — re-export without Draco compression.");
  const compCt={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16};
  const compArr={5120:Int8Array,5121:Uint8Array,5122:Int16Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array};
  const getAcc=idx=>{
-  const a=json.accessors[idx],Ctor=compArr[a.componentType]||Float32Array,n=compCt[a.type]||1,bpe=Ctor.BYTES_PER_ELEMENT;
-  if(a.bufferView==null||!bin)return{arr:new Ctor(a.count*n),n};
+  const a=json.accessors[idx],Ctor=compArr[a.componentType]||Float32Array,n=compCt[a.type]||1,bpe=Ctor.BYTES_PER_ELEMENT,norm=!!a.normalized;
+  if(a.bufferView==null||!bin)return{arr:new Ctor(a.count*n),n,norm};
   const bv=json.bufferViews[a.bufferView],start=bin.byteOffset+(bv.byteOffset||0)+(a.byteOffset||0),stride=bv.byteStride||0;
-  if((!stride||stride===n*bpe)&&start%bpe===0)return{arr:new Ctor(bin.buffer,start,a.count*n),n};
+  if((!stride||stride===n*bpe)&&start%bpe===0)return{arr:new Ctor(bin.buffer,start,a.count*n),n,norm};
   const out=new Ctor(a.count*n),elemBytes=n*bpe,step=stride||elemBytes;
-  const tmp=new Uint8Array(out.buffer);
-  const srcU8=new Uint8Array(bin.buffer);
+  const tmp=new Uint8Array(out.buffer),srcU8=new Uint8Array(bin.buffer);
   for(let i=0;i<a.count;i++)tmp.set(srcU8.subarray(start+i*step,start+i*step+elemBytes),i*elemBytes);
-  return{arr:out,n};
+  return{arr:out,n,norm};
  };
  const decodeImg=async(blob)=>{
   try{
@@ -5635,35 +5639,48 @@ async function parseGlbToGroup(buf){
   return new Lt(opts);
  });
  const defMat=new Lt({color:13421772,roughness:.82,metalness:.1,side:2});
+ let meshCount=0;
+ const buildMeshObj=mi=>{
+  const mesh=json.meshes?.[mi],mg=new Qt;if(!mesh)return mg;
+  for(const pr of mesh.primitives||[]){
+   if(pr.extensions?.KHR_draco_mesh_compression)throw new Error("Draco-compressed .glb not supported — re-export without Draco compression.");
+   if(pr.attributes?.POSITION==null)continue;
+   const geo=new Aa,pos=getAcc(pr.attributes.POSITION);
+   geo.setAttribute("position",new za(pos.arr,3,pos.norm));
+   if(pr.attributes.NORMAL!=null){const nm=getAcc(pr.attributes.NORMAL);geo.setAttribute("normal",new za(nm.arr,3,nm.norm))}
+   if(pr.attributes.TEXCOORD_0!=null){const uv=getAcc(pr.attributes.TEXCOORD_0);geo.setAttribute("uv",new za(uv.arr,2,uv.norm))}
+   if(pr.indices!=null){const ind=getAcc(pr.indices);geo.setIndex(new za(ind.arr,1))}
+   pr.attributes.NORMAL==null&&geo.computeVertexNormals();
+   geo.computeBoundingBox();
+   const m=new St(geo,pr.material!=null&&mats[pr.material]?mats[pr.material]:defMat);
+   m.castShadow=m.receiveShadow=!0,mg.add(m),meshCount++;
+  }
+  return mg;
+ };
  const buildNode=ni=>{
-  const n=json.nodes[ni],g=new Qt;
+  const n=json.nodes?.[ni],g=new Qt;if(!n)return g;
   if(n.matrix)g.applyMatrix4((new GA).fromArray(n.matrix));
   else{n.translation&&g.position.set(...n.translation);n.rotation&&g.quaternion.set(...n.rotation);n.scale&&g.scale.set(...n.scale)}
-  if(n.mesh!=null){
-   const mesh=json.meshes[n.mesh];
-   for(const pr of mesh.primitives||[]){
-    if(!pr.attributes?.POSITION)continue;
-    if(pr.extensions?.KHR_draco_mesh_compression)throw new Error("Draco-compressed .glb not supported — re-export without Draco compression.");
-    const geo=new Aa,pos=getAcc(pr.attributes.POSITION);
-    geo.setAttribute("position",new za(pos.arr,3));
-    if(pr.attributes.NORMAL!=null){const nm=getAcc(pr.attributes.NORMAL);geo.setAttribute("normal",new za(nm.arr,3))}
-    if(pr.attributes.TEXCOORD_0!=null){const uv=getAcc(pr.attributes.TEXCOORD_0);geo.setAttribute("uv",new za(uv.arr,2))}
-    if(pr.indices!=null){const ind=getAcc(pr.indices);geo.setIndex(new za(ind.arr,1))}
-    pr.attributes.NORMAL==null&&geo.computeVertexNormals();
-    const m=new St(geo,pr.material!=null&&mats[pr.material]?mats[pr.material]:defMat);
-    m.castShadow=m.receiveShadow=!0,g.add(m);
-   }
-  }
+  if(n.mesh!=null)g.add(buildMeshObj(n.mesh));
   for(const ci of n.children||[])g.add(buildNode(ci));
   return g;
  };
  const root=new Qt,sc=json.scenes?.[json.scene||0];
- for(const ni of sc?.nodes||[])root.add(buildNode(ni));
+ if(sc?.nodes?.length){for(const ni of sc.nodes)root.add(buildNode(ni))}
+ else if(json.nodes?.length){
+  const childSet=new Set;json.nodes.forEach(n=>(n.children||[]).forEach(c=>childSet.add(c)));
+  json.nodes.forEach((_,ni)=>{if(!childSet.has(ni))root.add(buildNode(ni))});
+ }
+ if(!meshCount&&json.meshes?.length){
+  for(let mi=0;mi<json.meshes.length;mi++)root.add(buildMeshObj(mi));
+ }
+ if(!meshCount)throw new Error("No 3D mesh primitives found in this .glb file.");
  root.updateMatrixWorld(!0);
  const box=(new op).setFromObject(root),size=new x,center=new x;
  box.getSize(size),box.getCenter(center);
- if(!Number.isFinite(size.y)||size.length()<.0001)throw new Error("Empty 3D model (no valid meshes found).");
- const scF=Math.min(1.72/Math.max(.001,size.y),1.35/Math.max(.001,size.x,size.z));
+ const maxDim=Math.max(size.x,size.y,size.z);
+ if(!Number.isFinite(maxDim)||maxDim<1e-9)throw new Error("3D model has zero size.");
+ const scF=Math.min(1.72/Math.max(1e-6,size.y),1.35/Math.max(1e-6,size.x,size.z));
  root.scale.multiplyScalar(scF);
  root.position.set(-center.x*scF,-box.min.y*scF,-center.z*scF);
  const wrap=new Qt;wrap.add(root);return wrap;
