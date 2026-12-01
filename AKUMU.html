@@ -4493,7 +4493,126 @@ function pulsePingHighlight(obj){
  });
  if(mats.length)setTimeout(()=>{for(const item of mats){item.m.emissive.setHex(item.hex);item.m.emissiveIntensity=item.int;}},1700);
 }
-function Mm(p){if(!ra||ct==="menu"||pa)return;ca.emotes=(ca.emotes||0)+1;let t=null;if(p==="point"){Bl.set(0,0),Tp.setFromCamera(Bl,gt);const A=Tp.intersectObjects(fA.children,!0).find(l=>l.distance>.25&&l.distance<11&&l.object.visible),a=A?A.point.clone().addScaledVector(Tp.ray.direction,-.05):gt.position.clone().addScaledVector(gt.getWorldDirection(new x),2.2),smart=resolveSmartPingTarget(A?.object);t={x:+a.x.toFixed(2),y:+a.y.toFixed(2),z:+a.z.toFixed(2),label:smart.label||""},cm(t.x,t.y,t.z,t.label),smart.obj&&pulsePingHighlight(smart.obj),smart.label&&(ca.pings=(ca.pings||0)+1)}km(gt.position,!0,p),_localEmote=p,_localEmoteSeq++,_localEmoteUntil=performance.now()+2400,_localEmotePing=t;const emLabels={point:"pointed",wave:"waved",clap:"clapped",shrug:"shrugged",nod:"nodded",taunt:"stood proud",shiver:"shivered",salute:"saluted"};nq(p==="point"&&t?.label?`You pointed at ${t.label}.`:`You ${emLabels[p]||p}.`),_A.sendAction("emote",{id:_A.id,name:cp||"GUEST",kind:p,seq:_localEmoteSeq,ping:t});for(const A of Pp.values())A.isBot&&setTimeout(()=>{A.figure.triggerEmote(p==="point"?"nod":p)},380)}function sS(p){const t=Pi({id:p.id,name:p.name||"GUEST",coat:p.coat,acc:p.acc,eye:p.eye,neck:p.neck});if(t){p.deviceId&&(t.deviceId=p.deviceId);p.ipHash&&(t.ipHash=p.ipHash)}if(t){t.tx=p.x,t.ty=p.y,t.tz=p.z,t.tyaw=p.yaw+Math.PI,t.tlie=WS(p.phase||"playing",p.y+1.65),t.tpitch=p.pitch||0,t.room=p.room||1,t.pose=p.pose||"stand",t.held=p.held||"",(p.coat||p.acc||p.eye||p.neck)&&t.figure.setStyle?.(p.coat||t.coat||"obsidian",p.acc||t.acc||"fedora",p.eye||t.eye||"ivory",p.neck||t.neck||"none");applyCustomAvatarToFigure(t.figure,_A.isPublic?"":(p.modelUrl||""),p.modelRot||0).catch(()=>{});if(p.emote&&p.emoteSeq&&p.emoteSeq!==t.lastEmoteSeq){t.lastEmoteSeq=p.emoteSeq,t.figure.triggerEmote(p.emote);const a=VS(Tt,t.room);km(t.figure.root.position,a,p.emote),p.emote==="point"&&p.emotePing&&cm(p.emotePing.x,p.emotePing.y,p.emotePing.z,p.emotePing.label||"");const emLabels={point:"pointed",wave:"waved",clap:"clapped",shrug:"shrugged",nod:"nodded",taunt:"stood proud",shiver:"shivered",salute:"saluted"};nq(p.emote==="point"&&p.emotePing?.label?`${t.name} pointed at ${p.emotePing.label}!`:`${t.name} ${emLabels[p.emote]||"emoted"}.`)}p.stats&&coopStats.set(p.id,{id:p.id,name:t.name,isBot:!!t.isBot,...p.stats});if(!!p.tx!==!!t.talking){t.talking=!!p.tx,t.figure.showChat(t.talking?"[RADIO]":"",t.talking?15e3:100)}}}function Pi(p,t=1){if(p.id===_A.id)return null;let A=Pp.get(p.id);if(A)A.figure.setName(p.name),(p.coat||p.acc||p.eye||p.neck)&&(A.coat=p.coat||A.coat,A.acc=p.acc||A.acc,A.eye=p.eye||A.eye,A.neck=p.neck||A.neck,A.figure.setStyle?.(A.coat,A.acc,A.eye,A.neck));else{const a=EV({name:p.name});a.setStyle?.(p.coat||"obsidian",p.acc||"fedora",p.eye||"ivory",p.neck||"none");const l=Pp.size,r=Xl.x+iS[l%iS.length];a.root.rotation.order="YXZ",a.root.position.set(r,Xl.y,Xl.z),a.root.rotation.set(-Math.PI/2,0,0),a.root.visible=!1,fA.add(a.root),A={id:p.id,name:p.name,isBot:!!p.isBot,seat:t,coat:p.coat||"obsidian",acc:p.acc||"fedora",eye:p.eye||"ivory",neck:p.neck||"none",figure:a,bedX:r,lie:1,tlie:1,x:r,y:0,z:Xl.z,tx:r,ty:0,tz:Xl.z,yaw:Math.PI,tyaw:Math.PI,pitch:0,tpitch:0,room:1,pose:"stand",held:"",stepDist:0},Pp.set(p.id,A)}return A}function Fe(p,t,A){const a=f("chat-messages");if(!a)return;const l=document.createElement("div");l.className="chat-line";const r=document.createElement("strong");r.textContent=t+":";const q=document.createElement("span");for(q.textContent=" "+A,l.append(r,q),a.appendChild(l);a.children.length>18;)a.removeChild(a.firstChild);a.scrollTop=a.scrollHeight,ct==="menu"&&Ua.showLobbyChat(p,A);const i=Pp.get(p);i&&i.figure.showChat(A),ct==="menu"?Ua.sound.chat(p===_A.id?"send":"receive"):gl(p===_A.id?"wheel":"pickup",0)}
+function Mm(p){if(!ra||ct==="menu"||pa)return;ca.emotes=(ca.emotes||0)+1;let t=null;if(p==="point"){Bl.set(0,0),Tp.setFromCamera(Bl,gt);const A=Tp.intersectObjects(fA.children,!0).find(l=>l.distance>.25&&l.distance<11&&l.object.visible),a=A?A.point.clone().addScaledVector(Tp.ray.direction,-.05):gt.position.clone().addScaledVector(gt.getWorldDirection(new x),2.2),smart=resolveSmartPingTarget(A?.object);t={x:+a.x.toFixed(2),y:+a.y.toFixed(2),z:+a.z.toFixed(2),label:smart.label||""},cm(t.x,t.y,t.z,t.label),smart.obj&&pulsePingHighlight(smart.obj),smart.label&&(ca.pings=(ca.pings||0)+1)}km(gt.position,!0,p),_localEmote=p,_localEmoteSeq++,_localEmoteUntil=performance.now()+2400,_localEmotePing=t;const emLabels={point:"pointed",wave:"waved",clap:"clapped",shrug:"shrugged",nod:"nodded",taunt:"stood proud",shiver:"shivered",salute:"saluted"};nq(p==="point"&&t?.label?`You pointed at ${t.label}.`:`You ${emLabels[p]||p}.`),_A.sendAction("emote",{id:_A.id,name:cp||"GUEST",kind:p,seq:_localEmoteSeq,ping:t});typeof onPlayerEmoteForBots=="function"?onPlayerEmoteForBots(p,t):(Pp.forEach(A=>{A.isBot&&setTimeout(()=>{A.figure.triggerEmote(p==="point"?"nod":p)},380)}))}function sS(p){const t=Pi({id:p.id,name:p.name||"GUEST",coat:p.coat,acc:p.acc,eye:p.eye,neck:p.neck});if(t){p.deviceId&&(t.deviceId=p.deviceId);p.ipHash&&(t.ipHash=p.ipHash)}if(t){t.tx=p.x,t.ty=p.y,t.tz=p.z,t.tyaw=p.yaw+Math.PI,t.tlie=WS(p.phase||"playing",p.y+1.65),t.tpitch=p.pitch||0,t.room=p.room||1,t.pose=p.pose||"stand",t.held=p.held||"",(p.coat||p.acc||p.eye||p.neck)&&t.figure.setStyle?.(p.coat||t.coat||"obsidian",p.acc||t.acc||"fedora",p.eye||t.eye||"ivory",p.neck||t.neck||"none");applyCustomAvatarToFigure(t.figure,_A.isPublic?"":(p.modelUrl||""),p.modelRot||0).catch(()=>{});if(p.emote&&p.emoteSeq&&p.emoteSeq!==t.lastEmoteSeq){t.lastEmoteSeq=p.emoteSeq,t.figure.triggerEmote(p.emote);const a=VS(Tt,t.room);km(t.figure.root.position,a,p.emote),p.emote==="point"&&p.emotePing&&cm(p.emotePing.x,p.emotePing.y,p.emotePing.z,p.emotePing.label||"");const emLabels={point:"pointed",wave:"waved",clap:"clapped",shrug:"shrugged",nod:"nodded",taunt:"stood proud",shiver:"shivered",salute:"saluted"};nq(p.emote==="point"&&p.emotePing?.label?`${t.name} pointed at ${p.emotePing.label}!`:`${t.name} ${emLabels[p.emote]||"emoted"}.`)}p.stats&&coopStats.set(p.id,{id:p.id,name:t.name,isBot:!!t.isBot,...p.stats});if(!!p.tx!==!!t.talking){t.talking=!!p.tx,t.figure.showChat(t.talking?"[RADIO]":"",t.talking?15e3:100)}}}function Pi(p,t=1){if(p.id===_A.id)return null;let A=Pp.get(p.id);if(A)A.figure.setName(p.name),(p.coat||p.acc||p.eye||p.neck)&&(A.coat=p.coat||A.coat,A.acc=p.acc||A.acc,A.eye=p.eye||A.eye,A.neck=p.neck||A.neck,A.figure.setStyle?.(A.coat,A.acc,A.eye,A.neck));else{const a=EV({name:p.name});a.setStyle?.(p.coat||"obsidian",p.acc||"fedora",p.eye||"ivory",p.neck||"none");const l=Pp.size,r=Xl.x+iS[l%iS.length];a.root.rotation.order="YXZ",a.root.position.set(r,Xl.y,Xl.z),a.root.rotation.set(-Math.PI/2,0,0),a.root.visible=!1,fA.add(a.root),A={id:p.id,name:p.name,isBot:!!p.isBot,seat:t,coat:p.coat||"obsidian",acc:p.acc||"fedora",eye:p.eye||"ivory",neck:p.neck||"none",figure:a,bedX:r,lie:1,tlie:1,x:r,y:0,z:Xl.z,tx:r,ty:0,tz:Xl.z,yaw:Math.PI,tyaw:Math.PI,pitch:0,tpitch:0,room:1,pose:"stand",held:"",stepDist:0},Pp.set(p.id,A)}return A}function Fe(p,t,A){const a=f("chat-messages");if(!a)return;const l=document.createElement("div");l.className="chat-line";const r=document.createElement("strong");r.textContent=t+":";const q=document.createElement("span");for(q.textContent=" "+A,l.append(r,q),a.appendChild(l);a.children.length>18;)a.removeChild(a.firstChild);a.scrollTop=a.scrollHeight,ct==="menu"&&Ua.showLobbyChat(p,A);const i=Pp.get(p);i&&i.figure.showChat(A),ct==="menu"?Ua.sound.chat(p===_A.id?"send":"receive"):gl(p===_A.id?"wheel":"pickup",0);p===_A.id&&ct==="playing"&&typeof onPlayerChatForBots=="function"&&onPlayerChatForBots(A)}
+
+const _botPick=arr=>arr[Math.floor(Math.random()*arr.length)];
+function _getActiveBots(){const out=[];for(const b of Pp.values())if(b.isBot)out.push(b);return out}
+function botSay(bot,text,emote=""){
+ if(!bot||!text)return;
+ Fe(bot.id,bot.name||"BOT",text);
+ bot.figure?.showChat(text,3600);
+ emote&&bot.figure?.triggerEmote?.(emote);
+}
+function botSolveNextStep(bot){
+ if(!bot||ct!=="playing"||!RA||!AA||!sA)return!1;
+ if(Tt===1){
+  const dr=RA.targets.find(a=>a.kind==="drawer");
+  if(sA.state.drawer==="locked"){
+   const d=[...String(Zm||"1986")].map(Number);
+   for(let wi=0;wi<4;wi++){let g=0;while(sA.state.digits[wi]!==d[wi]&&g++<10)sA.turnWheel(wi)}
+   sA.state.drawer="unlocked",xt.unlock();
+   botSay(bot,`Dialed ${Zm}... the lock clicked open in the dark.`,"nod");
+   return!0;
+  }
+  if(sA.state.drawer==="unlocked"){
+   dr&&(dr.open=!0),sA.state.drawer="open",sA.hammer&&(sA.hammer.visible=sA.state.hammer==="available"),xt.drawer();
+   botSay(bot,"Drawer is open. There is a heavy hammer inside...","point");
+   return!0;
+  }
+  if(sA.state.barricade==="intact"){
+   sA.state.barricade="removed";
+   const idx=RA.boxes.indexOf(RA.windowObstacle);idx>=0&&RA.boxes.splice(idx,1);
+   RA.boards.forEach((Gt,H)=>{Gt.position.set(.35+H*.045,.042,-.84+H*.17),Gt.rotation.set(Math.PI/2,0,0)});
+   sA.state.key!=="collected"&&(sA.state.key="available",sA.keyGroup&&(sA.keyGroup.visible=!0));
+   xt.fall(),ft.shadowMap.needsUpdate=!0;
+   botSay(bot,"Smashed the boards... something cold glinted by the sill.","nod");
+   return!0;
+  }
+  if(sA.state.key!=="collected"){
+   sA.state.key="collected",sA.key&&(sA.key.visible=!1),sA.keyGroup&&(sA.keyGroup.visible=!1),xt.key();
+   botSay(bot,"Got the bedroom key. Don't look behind you.","point");
+   return!0;
+  }
+  if(sA.state.door==="locked"){
+   sA.state.door="open",RA.door.rotation.y=1.22,Km(),xt.unlock(),xt.doorCreak(),ft.shadowMap.needsUpdate=!0;
+   botSay(bot,"The door is unlocked. Move before the lights die.","point");
+   return!0;
+  }
+ }else if(Tt===2){
+  const pz=AA.terminal.puzzle;
+  if(!pz.powered){
+   pz.powerOn(),AA.terminal.refreshScreen(),ft.shadowMap.needsUpdate=!0;
+   botSay(bot,"Terminal is humming... sickly green glow.","nod");
+   return!0;
+  }
+  if(!pz.completed){
+   pz.completed=!0,pz.assistance.start(),AA.terminal.refreshScreen(),AA.terminal.refreshBoxes(),ft.shadowMap.needsUpdate=!0;
+   botSay(bot,`Decoded ${pz.sequence}... Box 1 unlatched.`,"nod");
+   return!0;
+  }
+  if(!pz.stageTwoCompleted){
+   pz.stageTwoCompleted=!0,pz.assistance.complete(),AA.terminal.refreshScreen(),AA.terminal.refreshBoxes(),ft.shadowMap.needsUpdate=!0;
+   botSay(bot,"Entered 38C... Box 2 opened.","nod");
+   return!0;
+  }
+  if(!AA.vent.isOpen){
+   AA.vent.openWithTool({kind:"wrench"}),xt.door(),ft.shadowMap.needsUpdate=!0;
+   botSay(bot,"Unbolted the vent grille. Crawl through, quick.","point");
+   return!0;
+  }
+ }
+ return!1;
+}
+function onPlayerEmoteForBots(kind,ping){
+ const bots=_getActiveBots();if(!bots.length)return;
+ const lines={
+  wave:["Still breathing... stay close.","Don't make sudden noises.","I see you. Keep moving."],
+  point:["Something moved over there...","I'll check it. Watch my back.","Did you see that shadow?"],
+  nod:["Agreed. Let's not stay in 1986.","Understood. Stay quiet."],
+  shrug:["No idea what's behind these walls...","The hotel doesn't want us leaving."],
+  thumbsup:["Stay sharp. It's watching.","Good. Keep going."]
+ };
+ bots.forEach((b,idx)=>setTimeout(()=>{
+  const react=kind==="point"?"nod":kind;
+  b.figure?.triggerEmote?.(react);
+  if(idx===0&&Math.random()<.75){
+   const arr=lines[kind]||["Did you hear that?"];
+   botSay(b,_botPick(arr));
+  }
+ },380+idx*260));
+}
+function onPlayerChatForBots(rawText){
+ const bots=_getActiveBots();if(!bots.length)return;
+ const bot=_botPick(bots),t=String(rawText||"").toLowerCase();
+ setTimeout(()=>{
+  if(ct!=="playing")return;
+  if(/\b(solve|help|open|unlock|do it|fix|break)\b/.test(t)){
+   if(!botSolveNextStep(bot))botSay(bot,"Nothing left to unlock here... move forward.","shrug");
+   return;
+  }
+  if(/\b(code|number|pin|pass|password|hint)\b/.test(t)){
+   if(Tt===1)botSay(bot,`Four numbers burned into the photo: ${Zm}.`,"point");
+   else if(Tt===2)botSay(bot,`Terminal sequence is ${AA?.terminal?.puzzle?.sequence||"unknown"}... and 38C for stage two.`,"point");
+   else botSay(bot,"Check the floor plan... two machines are dead.","point");
+   return;
+  }
+  if(/\b(hi|hello|hey|yo)\b/.test(t)){botSay(bot,_botPick(["Keep your voice down... the walls are thin.","Still here. Don't stare at the clock."]),"wave");return}
+  if(/\b(follow|come|here|stay)\b/.test(t)){botSay(bot,"Right behind you... don't leave me in the dark.","nod");return}
+  if(/\b(scary|creepy|dark|ghost|spider|afraid|fear)\b/.test(t)){botSay(bot,_botPick(["You heard it scratching too, didn't you?","1986 never ended in this hallway."]),"shrug");return}
+  if(/\b(thanks|thank|ty|thx)\b/.test(t)){botSay(bot,"Don't thank me until we're outside.","nod");return}
+  botSay(bot,_botPick(["Did you hear footsteps above us?","The air in here feels colder...","Say 'solve' if you want me to handle the next lock.","Check the shadows. Something's off."]));
+ },750+Math.random()*650);
+}
+let _lastBotSolveTs=0;
+setInterval(()=>{
+ if(!ra||ct!=="playing")return;
+ const bots=_getActiveBots();if(!bots.length)return;
+ const now=Date.now();
+ if(now-_lastBotSolveTs>16000){
+  _lastBotSolveTs=now;
+  botSolveNextStep(_botPick(bots));
+ }
+},2500);
 const walkieState={muted:!1,pttDown:!1,transmitting:!1,stream:null,nodes:new Map,asking:!1};
 function playWalkieSquelch(open=!0,vol=1){
  const a=xt?.ctx;if(!a)return;
