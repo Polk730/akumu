@@ -259,9 +259,9 @@ button.danger:hover{border-color:#ff7b7b;color:#fff;background:#3a1818}
     client.on("connect", () => {
       st.textContent = "CONNECTED";
       st.className = "status ok";
-      client.subscribe(REPORT_PREFIX + "+");
-      client.subscribe(APPEAL_PREFIX + "+");
-      client.subscribe(BAN_PREFIX + "+");
+      client.subscribe(REPORT_PREFIX + "+", { qos: 1 });
+      client.subscribe(APPEAL_PREFIX + "+", { qos: 1 });
+      client.subscribe(BAN_PREFIX + "+", { qos: 1 });
     });
     client.on("error", () => { st.textContent = "CONNECTION ERROR"; st.className = "status err"; });
     client.on("message", (topic, msg) => {
