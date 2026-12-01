@@ -5512,7 +5512,8 @@ function normalizeGitHubGlbUrl(raw){
  if(host==="github.com"){
   const m=url.pathname.match(/^\/([^/]+)\/([^/]+)\/(?:blob|raw)\/(.+\.glb)$/i);
   if(!m)return null;
-  return`https://raw.githubusercontent.com/${m[1]}/${m[2]}/${m[3]}`;
+  const rest=m[3].replace(/^refs\/heads\//i,"");
+  return`https://raw.githubusercontent.com/${m[1]}/${m[2]}/${rest}`;
  }
  if(host==="raw.githubusercontent.com"||host==="cdn.jsdelivr.net"){
   if(!/\.glb$/i.test(url.pathname))return null;
@@ -5522,7 +5523,7 @@ function normalizeGitHubGlbUrl(raw){
 }
 async function parseGlbToGroup(buf){
  const dv=new DataView(buf);
- if(dv.byteLength<20||dv.getUint32(0,!0)!==0x46546C67)throw new Error("Invalid GLB file");
+ if(dv.byteLength<20||dv.getUint32(0,!0)!==0x46546C67)throw new Error("Invalid .glb file (not binary glTF).");
  let off=12,json=null,bin=null;
  while(off+8<=dv.byteLength){
   const len=dv.getUint32(off,!0),type=dv.getUint32(off+4,!0);off+=8;
@@ -5530,43 +5531,58 @@ async function parseGlbToGroup(buf){
   else if(type===0x004E4942)bin=new Uint8Array(buf,off,len);
   off+=len;
  }
- if(!json||!bin)throw new Error("Incomplete GLB");
+ if(!json)throw new Error("Incomplete .glb (missing JSON chunk).");
+ if(json.extensionsRequired?.includes("KHR_draco_mesh_compression"))throw new Error("Draco-compressed .glb not supported — re-export without Draco compression.");
  const compCt={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16};
  const compArr={5120:Int8Array,5121:Uint8Array,5122:Int16Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array};
  const getAcc=idx=>{
-  const a=json.accessors[idx],bv=json.bufferViews[a.bufferView],Ctor=compArr[a.componentType],n=compCt[a.type]||1;
-  const start=bin.byteOffset+(bv.byteOffset||0)+(a.byteOffset||0),stride=bv.byteStride||0,bpe=Ctor.BYTES_PER_ELEMENT;
-  if(!stride||stride===n*bpe)return{arr:new Ctor(bin.buffer,start,a.count*n),n};
-  const out=new Ctor(a.count*n);
-  for(let i=0;i<a.count;i++){const src=new Ctor(bin.buffer,start+i*stride,n);out.set(src,i*n)}
+  const a=json.accessors[idx],Ctor=compArr[a.componentType]||Float32Array,n=compCt[a.type]||1,bpe=Ctor.BYTES_PER_ELEMENT;
+  if(a.bufferView==null||!bin)return{arr:new Ctor(a.count*n),n};
+  const bv=json.bufferViews[a.bufferView],start=bin.byteOffset+(bv.byteOffset||0)+(a.byteOffset||0),stride=bv.byteStride||0;
+  if((!stride||stride===n*bpe)&&start%bpe===0)return{arr:new Ctor(bin.buffer,start,a.count*n),n};
+  const out=new Ctor(a.count*n),elemBytes=n*bpe,step=stride||elemBytes;
+  const tmp=new Uint8Array(out.buffer);
+  const srcU8=new Uint8Array(bin.buffer);
+  for(let i=0;i<a.count;i++)tmp.set(srcU8.subarray(start+i*step,start+i*step+elemBytes),i*elemBytes);
   return{arr:out,n};
  };
+ const decodeImg=async(blob)=>{
+  try{
+   const bmp=await createImageBitmap(blob);
+   const cv=document.createElement("canvas");cv.width=bmp.width,cv.height=bmp.height;
+   cv.getContext("2d").drawImage(bmp,0,0);bmp.close?.();return cv;
+  }catch{
+   return new Promise(res=>{
+    const im=new Image,u=URL.createObjectURL(blob);
+    im.onload=()=>{const cv=document.createElement("canvas");cv.width=im.naturalWidth||im.width,cv.height=im.naturalHeight||im.height;cv.getContext("2d").drawImage(im,0,0);URL.revokeObjectURL(u);res(cv)};
+    im.onerror=()=>{URL.revokeObjectURL(u);res(null)};
+    im.src=u;
+   });
+  }
+ };
  const texCache=[];
- if(json.images){
+ if(json.images&&bin){
   for(let i=0;i<json.images.length;i++){
    const im=json.images[i];
    if(im.bufferView!=null){
     const bv=json.bufferViews[im.bufferView],slice=bin.slice(bv.byteOffset||0,(bv.byteOffset||0)+bv.byteLength);
-    try{
-     const bmp=await createImageBitmap(new Blob([slice],{type:im.mimeType||"image/png"}));
-     const cv=document.createElement("canvas");cv.width=bmp.width,cv.height=bmp.height;
-     cv.getContext("2d").drawImage(bmp,0,0);bmp.close?.();
-     const tx=new DA(cv);tx.flipY=!1,tx.colorSpace=bA,texCache[i]=tx;
-    }catch{}
+    const cv=await decodeImg(new Blob([slice],{type:im.mimeType||"image/png"}));
+    if(cv){const tx=new DA(cv);tx.flipY=!1,tx.wrapS=tx.wrapT=1e3,tx.colorSpace=bA,texCache[i]=tx}
    }
   }
  }
  const mats=(json.materials||[]).map(m=>{
   const pbr=m.pbrMetallicRoughness||{},cf=pbr.baseColorFactor||[1,1,1,1];
-  const opts={color:new ZA(cf[0],cf[1],cf[2]),roughness:pbr.roughnessFactor??.85,metalness:pbr.metallicFactor??.1,side:m.doubleSided?2:0};
+  const opts={color:new ZA(cf[0],cf[1],cf[2]),roughness:pbr.roughnessFactor??.82,metalness:Math.min(.65,pbr.metallicFactor??.1),side:2};
   if(pbr.baseColorTexture&&json.textures?.[pbr.baseColorTexture.index]){
    const src=json.textures[pbr.baseColorTexture.index].source;
    if(texCache[src])opts.map=texCache[src];
   }
   if(m.alphaMode==="BLEND"||cf[3]<.99)opts.transparent=!0,opts.opacity=cf[3];
+  if(m.alphaMode==="MASK")opts.alphaTest=m.alphaCutoff??.5;
   return new Lt(opts);
  });
- const defMat=new Lt({color:13421772,roughness:.85,metalness:.1});
+ const defMat=new Lt({color:13421772,roughness:.82,metalness:.1,side:2});
  const buildNode=ni=>{
   const n=json.nodes[ni],g=new Qt;
   if(n.matrix)g.applyMatrix4((new GA).fromArray(n.matrix));
@@ -5575,6 +5591,7 @@ async function parseGlbToGroup(buf){
    const mesh=json.meshes[n.mesh];
    for(const pr of mesh.primitives||[]){
     if(!pr.attributes?.POSITION)continue;
+    if(pr.extensions?.KHR_draco_mesh_compression)throw new Error("Draco-compressed .glb not supported — re-export without Draco compression.");
     const geo=new Aa,pos=getAcc(pr.attributes.POSITION);
     geo.setAttribute("position",new za(pos.arr,3));
     if(pr.attributes.NORMAL!=null){const nm=getAcc(pr.attributes.NORMAL);geo.setAttribute("normal",new za(nm.arr,3))}
@@ -5593,17 +5610,18 @@ async function parseGlbToGroup(buf){
  root.updateMatrixWorld(!0);
  const box=(new op).setFromObject(root),size=new x,center=new x;
  box.getSize(size),box.getCenter(center);
- const h=Math.max(.001,size.y),scF=1.72/h;
+ if(!Number.isFinite(size.y)||size.length()<.0001)throw new Error("Empty 3D model (no valid meshes found).");
+ const scF=Math.min(1.72/Math.max(.001,size.y),1.35/Math.max(.001,size.x,size.z));
  root.scale.multiplyScalar(scF);
  root.position.set(-center.x*scF,-box.min.y*scF,-center.z*scF);
  const wrap=new Qt;wrap.add(root);return wrap;
 }
 function loadGlbAvatar(rawUrl){
  const url=normalizeGitHubGlbUrl(rawUrl);
- if(!url)return Promise.reject(new Error("Use a valid GitHub .glb link."));
+ if(!url)return Promise.reject(new Error("Use a valid public GitHub .glb link."));
  if(_glbCache.has(url))return _glbCache.get(url).then(g=>g.clone(!0));
  const prom=fetch(url).then(res=>{
-  if(!res.ok)throw new Error("Could not fetch .glb ("+res.status+")");
+  if(!res.ok)throw new Error("Could not fetch .glb (HTTP "+res.status+" — make sure repo is Public).");
   const cl=Number(res.headers.get("content-length")||0);
   if(cl>8*1024*1024)throw new Error("Model too large (max 8MB).");
   return res.arrayBuffer();
