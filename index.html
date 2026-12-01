@@ -6361,62 +6361,117 @@ function _nmMakeTex(w,h,draw){
  draw(cv.getContext("2d"),w,h);
  const tx=new DA(cv);tx.colorSpace=bA;return tx;
 }
-function _nmPlaqueMat(lines,bg="#1a1712",fg="#e5dac0",accent="#c8a665"){
+function _nmPlaqueMat(lines,bg="#181510",fg="#e8dec4",accent="#cfa962"){
  const tx=_nmMakeTex(512,256,(c,w,h)=>{
   c.fillStyle=bg,c.fillRect(0,0,w,h);
-  c.strokeStyle=accent,c.lineWidth=6,c.strokeRect(12,12,w-24,h-24);
-  c.strokeStyle="rgba(200,166,101,.35)",c.lineWidth=2,c.strokeRect(22,22,w-44,h-44);
+  for(let i=0;i<1400;i++){c.fillStyle=`rgba(255,245,220,${(i%7)*.005})`,c.fillRect((i*73)%w,(i*41)%h,2,1)}
+  c.strokeStyle=accent,c.lineWidth=6,c.strokeRect(10,10,w-20,h-20);
+  c.strokeStyle="rgba(207,169,98,.32)",c.lineWidth=2,c.strokeRect(20,20,w-40,h-40);
   c.fillStyle=fg,c.textAlign="center",c.textBaseline="middle";
   lines.forEach((ln,i)=>{
    c.font=i===0?"700 28px Georgia,serif":"600 18px Courier New,monospace";
    c.fillStyle=i===0?accent:fg;
-   c.fillText(ln,w/2,58+i*42,w-64);
+   c.fillText(ln,w/2,56+i*44,w-60);
   });
  });
- return new Lt({map:tx,roughness:.65,metalness:.25});
+ return new Lt({map:tx,roughness:.58,metalness:.32});
+}
+function _nmArtMat(variant,rng){
+ const tx=_nmMakeTex(384,256,(c,w,h)=>{
+  const g=c.createLinearGradient(0,0,0,h);
+  if(variant===0){g.addColorStop(0,"#14191c");g.addColorStop(.55,"#252a24");g.addColorStop(1,"#0c0e0c")}
+  else if(variant===1){g.addColorStop(0,"#1d1412");g.addColorStop(.5,"#36241d");g.addColorStop(1,"#100b0a")}
+  else{g.addColorStop(0,"#121614");g.addColorStop(.6,"#2a2820");g.addColorStop(1,"#0a0b09")}
+  c.fillStyle=g,c.fillRect(0,0,w,h);
+  // Atmospheric 1986 painting subject
+  if(variant===0){
+   // Dark pine silhouette + pale moon
+   c.fillStyle="rgba(235,226,195,.62)",c.beginPath(),c.arc(280,68,26,0,Math.PI*2),c.fill();
+   c.fillStyle="#0a0d0b";
+   for(let x=0;x<w;x+=18){const th=70+((x*37)%95);c.beginPath(),c.moveTo(x,h),c.lineTo(x+9,h-th),c.lineTo(x+18,h),c.fill()}
+  }else if(variant===1){
+   // Perspective 1986 corridor vanishing into fog
+   c.strokeStyle="rgba(210,185,135,.32)",c.lineWidth=2;
+   c.strokeRect(136,78,112,102);
+   c.beginPath(),c.moveTo(0,0),c.lineTo(136,78),c.moveTo(w,0),c.lineTo(248,78),c.moveTo(0,h),c.lineTo(136,180),c.moveTo(w,h),c.lineTo(248,180),c.stroke();
+   c.fillStyle="rgba(18,12,10,.88)",c.beginPath(),c.ellipse(192,152,14,28,0,0,Math.PI*2),c.fill();
+  }else{
+   // Moody coastal lighthouse / hotel silhouette
+   c.fillStyle="#121411",c.fillRect(0,165,w,91),c.fillRect(150,72,84,96);
+   c.fillStyle="rgba(235,205,130,.55)";
+   for(let r=0;r<3;r++)for(let k=0;k<3;k++)if((r+k)%2===0)c.fillRect(162+k*22,86+r*24,12,14);
+  }
+  for(let i=0;i<3200;i++){c.fillStyle=`rgba(0,0,0,${rng()*.16})`,c.fillRect(rng()*w,rng()*h,2,2)}
+ });
+ return new Lt({map:tx,roughness:.78,metalness:.06});
+}
+function _nmHazardMat(){
+ const tx=_nmMakeTex(256,64,(c,w,h)=>{
+  c.fillStyle="#221e14",c.fillRect(0,0,w,h);
+  c.fillStyle="#b8913b";
+  for(let x=-64;x<w+64;x+=36){c.beginPath(),c.moveTo(x,0),c.lineTo(x+18,0),c.lineTo(x-8,h),c.lineTo(x-26,h),c.closePath(),c.fill()}
+  c.fillStyle="rgba(10,10,8,.35)",c.fillRect(0,0,w,h);
+ });
+ tx.wrapS=tx.wrapT=1e3;
+ return new Lt({map:tx,roughness:.72,metalness:.28});
+}
+function _nmGraffitiMat(text){
+ const tx=_nmMakeTex(512,128,(c,w,h)=>{
+  c.clearRect(0,0,w,h);
+  c.font="italic 700 44px Georgia,serif";
+  c.fillStyle="rgba(96,24,22,.62)";
+  c.textAlign="center",c.textBaseline="middle";
+  c.fillText(text,w/2,h/2,w-24);
+ });
+ return new Lt({map:tx,transparent:!0,roughness:.95,depthWrite:!1});
 }
 function buildNightmareWing(){
- if(window._nmWing)return window._nmWing;
  let seed=1986;const src=ra&&_A?.code?_A.code:String(Zm||"1986");
  for(const ch of src)seed=(seed*31+ch.charCodeAt(0))|0;
+ if(window._nmWing&&window._nmWing.seed===seed)return window._nmWing;
+ if(window._nmWing?.root){try{fA.remove(window._nmWing.root)}catch{}window._nmWing=null}
  const rng=ua(seed^0x4E4D5747);
  const roomCount=4+Math.floor(rng()*3); // 4 to 6 twisting rooms
  const grp=new Qt;grp.visible=!1;fA.add(grp);
 
- // Authentic AKUMU PBR materials using Za() + procedural 1986 wallpaper & carpet
+ // High-craft 1986 PBR materials using AKUMU's Za() textures + rich procedural canvases
  const wpTex=_nmMakeTex(512,512,(c,w,h)=>{
-  c.fillStyle="#8a8268",c.fillRect(0,0,w,h);
-  for(let i=0;i<9000;i++){c.fillStyle=`rgba(36,32,22,${rng()*.07})`,c.fillRect(rng()*w,rng()*h,1,1)}
+  c.fillStyle="#8e8569",c.fillRect(0,0,w,h);
+  for(let i=0;i<11000;i++){c.fillStyle=`rgba(32,28,18,${rng()*.075})`,c.fillRect(rng()*w,rng()*h,1,1)}
   for(let x=24;x<w;x+=64){
-   c.strokeStyle="#5c563f66",c.lineWidth=1,c.beginPath(),c.moveTo(x,0),c.lineTo(x,h),c.stroke();
-   for(let y=28;y<h;y+=64){c.beginPath(),c.ellipse(x,y,6,14,0,0,Math.PI*2),c.stroke()}
+   c.strokeStyle="#58523b66",c.lineWidth=1,c.beginPath(),c.moveTo(x,0),c.lineTo(x,h),c.stroke();
+   for(let y=28;y<h;y+=64){c.beginPath(),c.ellipse(x,y,7,15,0,0,Math.PI*2),c.ellipse(x,y,11,5,0,0,Math.PI*2),c.stroke()}
   }
-  for(let i=0;i<10;i++){
-   const px=rng()*w,py=rng()*h,g=c.createRadialGradient(px,py,0,px,py,35+rng()*70);
-   g.addColorStop(0,"#3c362444"),g.addColorStop(1,"#3c362400"),c.fillStyle=g,c.fillRect(0,0,w,h);
+  for(let i=0;i<12;i++){
+   const px=rng()*w,py=rng()*h,g=c.createRadialGradient(px,py,0,px,py,38+rng()*75);
+   g.addColorStop(0,"#35302048"),g.addColorStop(1,"#35302000"),c.fillStyle=g,c.fillRect(0,0,w,h);
   }
  });
- wpTex.wrapS=wpTex.wrapT=1e3,wpTex.repeat.set(2,1.2);
- const wallMat=new Lt({map:wpTex,bumpMap:wpTex,bumpScale:.008,roughness:.92});
+ wpTex.wrapS=wpTex.wrapT=1e3,wpTex.repeat.set(2,1.25);
+ const wallMat=new Lt({map:wpTex,bumpMap:wpTex,bumpScale:.009,roughness:.9});
  const woodT=Za("wood"),plasterT=Za("plaster"),metalT=Za("metal"),clothT=Za("cloth");
- const wainMat=new Lt({color:3547428,map:woodT.color,normalMap:woodT.normal,normalScale:new Ut(.18,.18),roughnessMap:woodT.roughness,roughness:.76});
- const trimMat=new Lt({color:5586234,map:woodT.color,normalMap:woodT.normal,normalScale:new Ut(.16,.16),roughnessMap:woodT.roughness,roughness:.6});
- const floorMat=new Lt({color:2956828,map:woodT.color,normalMap:woodT.normal,normalScale:new Ut(.14,.14),roughnessMap:woodT.roughness,roughness:.84});
- const ceilMat=new Lt({color:8157294,map:plasterT.color,normalMap:plasterT.normal,normalScale:new Ut(.14,.14),roughnessMap:plasterT.roughness,roughness:.95});
- const metalMat=new Lt({color:7697781,map:metalT.color,normalMap:metalT.normal,normalScale:new Ut(.2,.2),roughnessMap:metalT.roughness,roughness:.44,metalness:.72});
- const propMat=new Lt({color:4206894,map:woodT.color,normalMap:woodT.normal,normalScale:new Ut(.16,.16),roughness:.66,metalness:.18});
+ const wainMat=new Lt({color:3415842,map:woodT.color,normalMap:woodT.normal,normalScale:new Ut(.2,.2),roughnessMap:woodT.roughness,roughness:.74});
+ const trimMat=new Lt({color:5717562,map:woodT.color,normalMap:woodT.normal,normalScale:new Ut(.18,.18),roughnessMap:woodT.roughness,roughness:.56});
+ const floorMat=new Lt({color:3088156,map:woodT.color,normalMap:woodT.normal,normalScale:new Ut(.16,.16),roughnessMap:woodT.roughness,roughness:.82});
+ const ceilMat=new Lt({color:8025962,map:plasterT.color,normalMap:plasterT.normal,normalScale:new Ut(.15,.15),roughnessMap:plasterT.roughness,roughness:.94});
+ const metalMat=new Lt({color:7566452,map:metalT.color,normalMap:metalT.normal,normalScale:new Ut(.22,.22),roughnessMap:metalT.roughness,roughness:.42,metalness:.74});
+ const brassMat=new Lt({color:13214552,map:metalT.color,normalMap:metalT.normal,roughness:.36,metalness:.82});
+ const propMat=new Lt({color:4075564,map:woodT.color,normalMap:woodT.normal,normalScale:new Ut(.16,.16),roughness:.64,metalness:.18});
+ const hazardMat=_nmHazardMat();
  const carpTex=_nmMakeTex(512,512,(c,w,h)=>{
-  c.fillStyle="#4c2328",c.fillRect(0,0,w,h);
-  for(let i=0;i<14000;i++){c.fillStyle=rng()>.5?"#9c6c4a1d":"#12161426",c.fillRect(rng()*w,rng()*h,2,1)}
-  c.strokeStyle="#a6845c55",c.lineWidth=3;
+  c.fillStyle="#52242a",c.fillRect(0,0,w,h);
+  for(let i=0;i<16000;i++){c.fillStyle=rng()>.5?"#a8745020":"#11151328",c.fillRect(rng()*w,rng()*h,2,1)}
+  c.strokeStyle="#b4906466",c.lineWidth=4,c.strokeRect(14,14,w-28,h-28);
+  c.strokeStyle="#a6845c55",c.lineWidth=2.5;
   for(let y=64;y<h;y+=128)for(let x=64;x<w;x+=128){c.save(),c.translate(x,y),c.rotate(Math.PI/4),c.strokeRect(-26,-26,52,52),c.restore()}
  });
- carpTex.wrapS=carpTex.wrapT=1e3,carpTex.repeat.set(2,2);
- const carpetMat=new Lt({map:carpTex,normalMap:clothT.normal,normalScale:new Ut(.14,.14),roughness:.98});
- const lampGlassMat=new Lt({color:16445648,emissive:16113340,emissiveIntensity:1.15,roughness:.3});
- const hemi=new Dp(13683640,3421748,.74);grp.add(hemi);
+ carpTex.wrapS=carpTex.wrapT=1e3,carpTex.repeat.set(1.5,1.5);
+ const carpetMat=new Lt({map:carpTex,normalMap:clothT.normal,normalScale:new Ut(.15,.15),roughness:.97});
+ const lampGlassMat=new Lt({color:16577492,emissive:16113340,emissiveIntensity:1.25,roughness:.28});
+ const sconceGlassMat=new Lt({color:16574916,emissive:15583354,emissiveIntensity:1.1,roughness:.35});
+ const hemi=new Dp(13946796,3553334,.78);grp.add(hemi);
 
- // Generate a strictly self-avoiding twisting L-turn path of 4-6 rooms (zero touching non-adjacent cells)
+ // Strictly self-avoiding twisting L-turn path of 4-6 rooms (zero touching non-adjacent cells)
  const CELL=5.6,H=3.15,Z0=40;
  const cells=[{gx:0,gz:0}];
  const occupied=new Set(["0,0"]);
@@ -6447,62 +6502,69 @@ function buildNightmareWing(){
  const cellPos=c=>({x:c.gx*CELL,z:Z0+c.gz*CELL});
  const cellMap=new Map;cells.forEach((c,i)=>cellMap.set(c.gx+","+c.gz,i));
 
- // Helper: build a single flush inward-facing wall (zero back-side overlap, 1mm Y offset on X-facing walls)
+ const stations={},targets=[],boxes=[],statusBulbs=[],flickerLights=[],botWps=[];
+
+ // Flush inward-facing solid wall with crown molding, chair rail, wainscoting, baseboard & corner pilasters
  const buildSolidWall=(cx,cz,side)=>{
-  // side: "N"(-Z), "S"(+Z), "W"(-X), "E"(+X)
   const isX=side==="W"||side==="E",sgn=(side==="E"||side==="S")?1:-1;
   const wx=isX?cx+sgn*(CELL/2):cx,wz=isX?cz:cz+sgn*(CELL/2);
-  const wLen=CELL-.14;
+  const wLen=CELL-.14,inOff=-sgn*.075,yOff=isX?.0015:0;
   const wall=new St(new SA(isX?.14:wLen,H,isX?wLen:.14),wallMat);
   wall.position.set(wx,H/2,wz),wall.receiveShadow=!0,grp.add(wall);
-  // Inward-facing wainscoting, chair rail, baseboard (offset strictly inward, no Z-fighting!)
-  const inOff=-sgn*.075,yOff=isX?.001:0;
   const wn=new St(new SA(isX?.03:wLen,1.02,isX?wLen:.03),wainMat);
   wn.position.set(isX?wx+inOff:wx,.51+yOff,isX?wz:wz+inOff),grp.add(wn);
   const cr=new St(new SA(isX?.05:wLen,.048,isX?wLen:.05),trimMat);
-  cr.position.set(isX?wx+inOff*1.1:wx,1.035+yOff,isX?wz:wz+inOff*1.1),grp.add(cr);
+  cr.position.set(isX?wx+inOff*1.12:wx,1.035+yOff,isX?wz:wz+inOff*1.12),grp.add(cr);
   const bs=new St(new SA(isX?.055:wLen,.11,isX?wLen:.055),trimMat);
-  bs.position.set(isX?wx+inOff*1.1:wx,.055+yOff,isX?wz:wz+inOff*1.1),grp.add(bs);
-  // Wall collider
-  if(isX)boxes.push({minX:wx-.12,maxX:wx+.12,minZ:cz-CELL/2,maxZ:cz+CELL/2});
-  else boxes.push({minX:cx-CELL/2,maxX:cx+CELL/2,minZ:wz-.12,maxZ:wz+.12});
+  bs.position.set(isX?wx+inOff*1.12:wx,.055+yOff,isX?wz:wz+inOff*1.12),grp.add(bs);
+  const crown=new St(new SA(isX?.06:wLen,.08,isX?wLen:.06),trimMat);
+  crown.position.set(isX?wx+inOff*1.15:wx,H-.04+yOff,isX?wz:wz+inOff*1.15),grp.add(crown);
+  // Extended collider prevents diagonal corner clipping
+  if(isX)boxes.push({minX:wx-.14,maxX:wx+.14,minZ:cz-CELL/2-.18,maxZ:cz+CELL/2+.18});
+  else boxes.push({minX:cx-CELL/2-.18,maxX:cx+CELL/2+.18,minZ:wz-.14,maxZ:wz+.14});
  };
- // Helper: build a flush doorway partition between cell A and cell B (owned once!)
+
+ // Flush doorway archway with brass room number plaque + twin warm brass wall sconces
  const buildDoorPartition=(a,b,roomNum)=>{
   const pA=cellPos(a),pB=cellPos(b);
   const mx=(pA.x+pB.x)/2,mz=(pA.z+pB.z)/2;
-  const isX=a.gx!==b.gx; // partition lies along Z if moving in X
-  const stub=(CELL-1.9)/2; // 1.85m each side, 1.9m open arch
+  const isX=a.gx!==b.gx,stub=(CELL-1.92)/2;
+  const faceSgn=isX?(b.gx>a.gx?-1:1):(b.gz>a.gz?-1:1);
   for(const s of[-1,1]){
-   const off=s*(.95+stub/2);
+   const off=s*(.96+stub/2);
    const pw=new St(new SA(isX?.16:stub,H,isX?stub:.16),wallMat);
    pw.position.set(isX?mx:mx+off,H/2,isX?mz+off:mz),grp.add(pw);
-   const jam=new St(new SA(isX?.22:.09,2.44,isX?.09:.22),trimMat);
-   jam.position.set(isX?mx:mx+s*.95,1.22,isX?mz+s*.95:mz),grp.add(jam);
-   if(isX)boxes.push({minX:mx-.14,maxX:mx+.14,minZ:mz+off-stub/2,maxZ:mz+off+stub/2});
-   else boxes.push({minX:mx+off-stub/2,maxX:mx+off+stub/2,minZ:mz-.14,maxZ:mz+.14});
+   const jam=new St(new SA(isX?.23:.095,2.45,isX?.095:.23),trimMat);
+   jam.position.set(isX?mx:mx+s*.96,1.225,isX?mz+s*.96:mz),grp.add(jam);
+   // Brass wall sconce flanking archway
+   const scOff=s*1.32;
+   const scBase=new St(new dA(.04,.04,.09,10),brassMat);
+   scBase.position.set(isX?mx+faceSgn*.12:mx+scOff,1.92,isX?mz+scOff:mz+faceSgn*.12),grp.add(scBase);
+   const scBulb=new St(new Sa(.055,10,8),sconceGlassMat);
+   scBulb.position.set(isX?mx+faceSgn*.16:mx+scOff,2.01,isX?mz+scOff:mz+faceSgn*.16),grp.add(scBulb);
+   if(isX)boxes.push({minX:mx-.15,maxX:mx+.15,minZ:mz+off-stub/2,maxZ:mz+off+stub/2});
+   else boxes.push({minX:mx+off-stub/2,maxX:mx+off+stub/2,minZ:mz-.15,maxZ:mz+.15});
   }
-  const hdr=new St(new SA(isX?.16:1.9,H-2.44,isX?1.9:.16),wallMat);
-  hdr.position.set(mx,2.44+(H-2.44)/2,mz),grp.add(hdr);
-  const lintel=new St(new SA(isX?.22:2.02,.09,isX?2.02:.22),trimMat);
-  lintel.position.set(mx,2.44,mz),grp.add(lintel);
-  // Brass room number plaque above archway
-  const pMat=_nmPlaqueMat([`ROOM 20${roomNum}`],"#201b14","#f0e4c8","#d2b068");
-  const plq=new St(new SA(isX?.02:.52,.2,isX?.52:.02),pMat);
-  const faceSgn=isX?(b.gx>a.gx?-1:1):(b.gz>a.gz?-1:1);
-  plq.position.set(isX?mx+faceSgn*.12:mx,2.68,isX?mz:mz+faceSgn*.12),grp.add(plq);
+  const hdr=new St(new SA(isX?.16:1.92,H-2.45,isX?1.92:.16),wallMat);
+  hdr.position.set(mx,2.45+(H-2.45)/2,mz),grp.add(hdr);
+  const lintel=new St(new SA(isX?.23:2.06,.095,isX?2.06:.23),trimMat);
+  lintel.position.set(mx,2.45,mz),grp.add(lintel);
+  const pMat=_nmPlaqueMat([`ROOM 20${roomNum}`],"#1f1a12","#f0e4c8","#d2b068");
+  const plq=new St(new SA(isX?.02:.56,.22,isX?.56:.02),pMat);
+  plq.position.set(isX?mx+faceSgn*.12:mx,2.7,isX?mz:mz+faceSgn*.12),grp.add(plq);
  };
 
- const stations={},targets=[],boxes=[],statusBulbs=[],flickerLights=[],botWps=[];
+ // Pick 4-5 distinct puzzles from the 10-puzzle modular library
  const allIds=Object.keys(window.AKUMU_PUZZLES);
  for(let i=allIds.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[allIds[i],allIds[j]]=[allIds[j],allIds[i]]}
  const activeIds=allIds.slice(0,Math.min(5,roomCount));
+
  const plaqueCopy={
-  pbx_switchboard:["PBX SHIFT SLIP","PATCH TRUNK TO EXT 404","AVOID SHORTED JACKS"],
-  microfiche_reader:["ARCHIVE READER LOG","ALIGN 3 RED STAMPS","SHARPEN FOCUS RING"],
+  pbx_switchboard:["PBX SHIFT SLIP","PATCH TRUNK -> EXT 404","AVOID RED [ERR] JACKS"],
+  microfiche_reader:["ARCHIVE READER LOG","CENTER 3 RED STAMPS","SHARPEN FOCUS RING"],
   reel_to_reel:["TAPE LOGGER 1986","THREAD / FWD / 7.5 IPS","TUNE PITCH TO 0 dB"],
-  boiler_manifold:["BOILER PSI CHART","MAIN 45 / EAST 60 / CORE 30","DO NOT EXCEED 90 PSI"],
-  darkroom_enlarger:["DARKROOM TIMING","EXPOSE 6 SECONDS","DEV -> STOP -> FIX"],
+  boiler_manifold:["BOILER PSI CHART","MAIN 45 / EAST 60 / CORE 30","STAY UNDER 90 PSI"],
+  darkroom_enlarger:["DARKROOM TIMING","EXPOSE 6S -> DEV","STOP AT 55-85% -> FIX"],
   rotary_intercom:["NIGHT WATCH DIRECTORY","DIAL 3-DIGIT EXTENSION","PATCH EMERGENCY LINE"],
   circuit_breaker:["AUXILIARY LOAD CHART","MATCH TARGET AMPERAGE","MAX LOAD 100A"],
   radio_tuner:["SHORTWAVE LOG 1986","MATCH BAND & FREQUENCY","LOCK CARRIER SIGNAL"],
@@ -6512,13 +6574,18 @@ function buildNightmareWing(){
 
  const addProp=(pid,px,cz,faceX)=>{
   const g=new Qt;g.position.set(px,.95,cz);grp.add(g);
+  // Small brass desk lamp on corner of every station illuminating the hardware
+  const lBase=new St(new dA(.07,.08,.025,12),brassMat);lBase.position.set(-.18,.012,-.52),g.add(lBase);
+  const lStem=new St(new dA(.012,.012,.34,8),brassMat);lStem.position.set(-.18,.18,-.52),g.add(lStem);
+  const lShade=new St(new dA(.04,.1,.09,12),new Lt({color:1728820,roughness:.35,metalness:.25}));lShade.position.set(-.12,.35,-.52),lShade.rotation.z=-.35,g.add(lShade);
+  const lBulb=new St(new Sa(.032,8,8),sconceGlassMat);lBulb.position.set(-.11,.31,-.52),g.add(lBulb);
   if(pid==="pbx_switchboard"){
    const p=new St(new SA(.42,.56,.96),propMat);p.position.set(-faceX*.1,.28,0),p.rotation.z=-faceX*.22,g.add(p);
    const lm=new Lt({color:15772496,emissive:14502960,emissiveIntensity:.85});
    for(let j=0;j<4;j++){const d=new St(new SA(.04,.04,.04),lm);d.position.set(faceX*.08,.18+j*.1,(j-1.5)*.18),g.add(d)}
   }else if(pid==="microfiche_reader"){
    const hood=new St(new SA(.48,.46,.56),metalMat);hood.position.set(0,.24,0),g.add(hood);
-   const scr=new St(new SA(.04,.3,.4),new Lt({color:5759131,emissive:3256898,emissiveIntensity:1.0}));scr.position.set(faceX*.24,.24,0),g.add(scr);
+   const scr=new St(new SA(.04,.3,.4),new Lt({color:5759131,emissive:3256898,emissiveIntensity:1.1}));scr.position.set(faceX*.24,.24,0),g.add(scr);
   }else if(pid==="reel_to_reel"){
    const deck=new St(new SA(.44,.32,.78),metalMat);deck.position.set(0,.16,0),g.add(deck);
    for(const rz of[-.2,.2]){const rl=new St(new dA(.13,.13,.04,16),trimMat);rl.rotation.z=Math.PI/2,rl.position.set(faceX*.23,.22,rz),g.add(rl)}
@@ -6529,11 +6596,11 @@ function buildNightmareWing(){
    for(const vz of[-.25,0,.25]){const wh=new St(new dA(.09,.09,.03,12),vMat);wh.rotation.z=Math.PI/2,wh.position.set(faceX*.12,.22,vz),g.add(wh)}
   }else if(pid==="darkroom_enlarger"){
    const col=new St(new dA(.03,.03,.75,8),metalMat);col.position.set(-faceX*.15,.38,-.35),g.add(col);
-   const sl=new St(new Sa(.08,12,10),new Lt({color:13382451,emissive:11141120,emissiveIntensity:1.2}));sl.position.set(0,.68,-.35),g.add(sl);
+   const sl=new St(new Sa(.08,12,10),new Lt({color:13382451,emissive:11141120,emissiveIntensity:1.3}));sl.position.set(0,.68,-.35),g.add(sl);
    for(let t=0;t<3;t++){const tr=new St(new SA(.32,.06,.24),propMat);tr.position.set(0,.03,-.15+t*.28),g.add(tr)}
   }else if(pid==="rotary_intercom"){
    const base=new St(new SA(.32,.14,.28),propMat);base.position.set(0,.07,0),g.add(base);
-   const dial=new St(new dA(.08,.08,.03,14),metalMat);dial.rotation.z=faceX*.5,dial.position.set(faceX*.06,.14,0),g.add(dial);
+   const dial=new St(new dA(.08,.08,.03,14),brassMat);dial.rotation.z=faceX*.5,dial.position.set(faceX*.06,.14,0),g.add(dial);
    const hnd=new St(new dA(.035,.035,.32,10),propMat);hnd.rotation.x=Math.PI/2,hnd.position.set(-faceX*.04,.18,0),g.add(hnd);
   }else if(pid==="circuit_breaker"){
    const cab=new St(new SA(.26,.64,.56),metalMat);cab.position.set(-faceX*.12,.32,0),g.add(cab);
@@ -6541,68 +6608,79 @@ function buildNightmareWing(){
   }else if(pid==="radio_tuner"){
    const box=new St(new SA(.34,.24,.64),metalMat);box.position.set(0,.12,0),g.add(box);
    const ant=new St(new dA(.008,.008,.7,6),metalMat);ant.position.set(-faceX*.1,.55,.22),g.add(ant);
-   const dial=new St(new SA(.03,.08,.44),new Lt({color:15776660,emissive:14502960,emissiveIntensity:.9}));dial.position.set(faceX*.17,.14,0),g.add(dial);
+   const dial=new St(new SA(.03,.08,.44),new Lt({color:15776660,emissive:14502960,emissiveIntensity:.95}));dial.position.set(faceX*.17,.14,0),g.add(dial);
   }else if(pid==="fuse_carousel"){
    const tray=new St(new SA(.42,.12,.68),propMat);tray.position.set(0,.06,0),g.add(tray);
    const fCols=[14969715,15456154,8970395,8042741];
-   fCols.forEach((fc,k)=>{const fu=new St(new dA(.03,.03,.22,10),new Lt({color:fc,emissive:fc,emissiveIntensity:.55}));fu.rotation.z=Math.PI/2,fu.position.set(0,.14,(k-1.5)*.14),g.add(fu)});
+   fCols.forEach((fc,k)=>{const fu=new St(new dA(.03,.03,.22,10),new Lt({color:fc,emissive:fc,emissiveIntensity:.65}));fu.rotation.z=Math.PI/2,fu.position.set(0,.14,(k-1.5)*.14),g.add(fu)});
   }else if(pid==="punch_card_reader"){
    const body2=new St(new SA(.44,.3,.62),metalMat);body2.position.set(0,.15,0),g.add(body2);
    const slot=new St(new SA(.05,.03,.42),propMat);slot.position.set(faceX*.22,.22,0),g.add(slot);
   }
  };
 
+ // Pre-reserve Exit Bulkhead wall on the LAST room so no puzzle desk or painting can EVER overlap it!
+ const lastC=cells[roomCount-1],pLast=cellPos(lastC);
+ const lastClosed=["S","E","W","N"].filter(d=>{
+  const dx=d==="E"?1:d==="W"?-1:0,dz=d==="S"?1:d==="N"?-1:0;
+  return!cellMap.has((lastC.gx+dx)+","+(lastC.gz+dz));
+ });
+ const exitAxis=lastClosed[0]||"S";
+
+ const graffitiLines=["IT FOLLOWS THE LIGHT","1986 NEVER ENDED","CHECK THE CONDUITS","DO NOT LOOK BACK","ROOM 204"];
  let minX=1e9,maxX=-1e9,minZ=1e9,maxZ=-1e9;
  for(let r=0;r<roomCount;r++){
   const c=cells[r],{x:cx,z:cz}=cellPos(c);
   minX=Math.min(minX,cx-CELL/2+.34);maxX=Math.max(maxX,cx+CELL/2-.34);
   minZ=Math.min(minZ,cz-CELL/2+.34);maxZ=Math.max(maxZ,cz+CELL/2-.34);
-  // Floor, ceiling, woven carpet center, ceiling beams
-  const fl=new St(new SA(CELL,.12,CELL),floorMat);fl.position.set(cx,-.06,cz),fl.receiveShadow=!0,grp.add(fl);
-  const cp2=new St(new SA(2.4,.014,2.4),carpetMat);cp2.position.set(cx,.007,cz),cp2.receiveShadow=!0,grp.add(cp2);
-  const cl=new St(new SA(CELL,.12,CELL),ceilMat);cl.position.set(cx,H+.06,cz),grp.add(cl);
-  for(const bz of[-1.6,1.6]){const bm=new St(new SA(CELL-.16,.12,.14),trimMat);bm.position.set(cx,H-.06,cz+bz),grp.add(bm)}
 
-  // Build only non-connected outer walls (zero overlap!)
+  // Floor, ceiling, continuous carpet runner along path + ceiling beams
+  const fl=new St(new SA(CELL,.12,CELL),floorMat);fl.position.set(cx,-.06,cz),fl.receiveShadow=!0,grp.add(fl);
+  const cpCenter=new St(new SA(2.1,.014,2.1),carpetMat);cpCenter.position.set(cx,.007,cz),cpCenter.receiveShadow=!0,grp.add(cpCenter);
+  const cl=new St(new SA(CELL,.12,CELL),ceilMat);cl.position.set(cx,H+.06,cz),grp.add(cl);
+  for(const bz of[-1.7,1.7]){const bm=new St(new SA(CELL-.16,.12,.14),trimMat);bm.position.set(cx,H-.06,cz+bz),grp.add(bm)}
+
   const hasN=cellMap.has(c.gx+","+(c.gz-1)),hasS=cellMap.has(c.gx+","+(c.gz+1));
   const hasW=cellMap.has((c.gx-1)+","+c.gz),hasE=cellMap.has((c.gx+1)+","+c.gz);
+  // Continuous carpet extensions toward every connected neighbor doorway
+  if(hasN){const cn=new St(new SA(1.6,.014,1.8),carpetMat);cn.position.set(cx,.007,cz-1.9),grp.add(cn)}
+  if(hasS){const cs=new St(new SA(1.6,.014,1.8),carpetMat);cs.position.set(cx,.007,cz+1.9),grp.add(cs)}
+  if(hasW){const cw=new St(new SA(1.8,.014,1.6),carpetMat);cw.position.set(cx-1.9,.007,cz),grp.add(cw)}
+  if(hasE){const ce=new St(new SA(1.8,.014,1.6),carpetMat);ce.position.set(cx+1.9,.007,cz),grp.add(ce)}
+
   if(!hasN)buildSolidWall(cx,cz,"N");
   if(!hasS)buildSolidWall(cx,cz,"S");
   if(!hasW)buildSolidWall(cx,cz,"W");
   if(!hasE)buildSolidWall(cx,cz,"E");
   if(r>0)buildDoorPartition(cells[r-1],c,r+1);
 
-  // Overhead frosted-glass fixture + warm PointLight (with eerie horror flicker on 1-2 rooms)
-  const fix=new St(new dA(.22,.26,.08,16),lampGlassMat);fix.position.set(cx,H-.04,cz),grp.add(fix);
-  const ptBase=16.5,pt=new ya(r===roomCount-1?15776660:16113340,ptBase,14.5,1.6);pt.position.set(cx,H-.28,cz),grp.add(pt);
+  // Overhead frosted-glass fixture + warm PointLight
+  const fixRim=new St(new dA(.28,.28,.04,16),brassMat);fixRim.position.set(cx,H-.02,cz),grp.add(fixRim);
+  const fix=new St(new dA(.21,.24,.09,16),lampGlassMat);fix.position.set(cx,H-.055,cz),grp.add(fix);
+  const ptBase=r===roomCount-1?15:17;
+  const pt=new ya(r===roomCount-1?15772500:16113340,ptBase,15,1.55);pt.position.set(cx,H-.3,cz),grp.add(pt);
   if(r>0&&(r===2||rng()<.32))flickerLights.push({light:pt,base:ptBase,spd:5+rng()*7,ph:rng()*6.28});
-  // Vintage 1986 framed painting + wall radiator on opposite closed wall
-  if(!hasE&&r%2===0){
-   const frm=new St(new SA(.04,.74,1.04),trimMat);frm.position.set(cx+CELL/2-.09,1.76,cz),grp.add(frm);
-   const artMat=_nmPlaqueMat([`AKUMU 1986`,`FLOOR ${r+1}`],"#171512","#9e957d","#6e5b3b");
-   const art=new St(new SA(.05,.62,.92),artMat);art.position.set(cx+CELL/2-.095,1.76,cz),grp.add(art);
-   const rad=new St(new SA(.18,.58,.86),metalMat);rad.position.set(cx+CELL/2-.18,.34,cz),grp.add(rad);
-  }else if(!hasW&&r%2===1){
-   const frm=new St(new SA(.04,.74,1.04),trimMat);frm.position.set(cx-CELL/2+.09,1.76,cz),grp.add(frm);
-   const artMat=_nmPlaqueMat([`SUITE 20${r+1}`,`NO VACANCY`],"#171512","#9e957d","#6e5b3b");
-   const art=new St(new SA(.05,.62,.92),artMat);art.position.set(cx-CELL/2+.095,1.76,cz),grp.add(art);
-   const rad=new St(new SA(.18,.58,.86),metalMat);rad.position.set(cx-CELL/2+.18,.34,cz),grp.add(rad);
-  }
 
   // Ceiling conduit pipe linking room-to-room toward the Exit Bulkhead
   if(r>0){
    const prevP=cellPos(cells[r-1]);
    const dx=cx-prevP.x,dz=cz-prevP.z,len=Math.hypot(dx,dz);
-   const pipe=new St(new dA(.04,.04,len,8),metalMat);
+   const pipe=new St(new dA(.042,.042,len,8),metalMat);
    pipe.position.set((cx+prevP.x)/2,H-.16,(cz+prevP.z)/2);
    if(Math.abs(dx)>Math.abs(dz))pipe.rotation.z=Math.PI/2; else pipe.rotation.x=Math.PI/2;
    grp.add(pipe);
   }
 
-  // Place puzzle station strictly on a CLOSED wall (W, E, N, or S) so it NEVER blocks a doorway!
+  // Strictly non-overlapping closed-wall assignment: 1) Exit Bulkhead (last room), 2) Puzzle Station, 3) Decor (painting + radiator + trunk)
+  const closedWalls=["W","E","N","S"].filter(d=>(d==="W"&&!hasW)||(d==="E"&&!hasE)||(d==="N"&&!hasN)||(d==="S"&&!hasS));
+  const usedWalls=new Set;
+  if(r===roomCount-1)usedWalls.add(exitAxis);
+
+  // Place puzzle station on first available closed wall
   if(r<activeIds.length){
    const pid=activeIds[r],def=window.AKUMU_PUZZLES[pid];
-   const wallChoice=!hasW?"W":!hasE?"E":!hasN?"N":"S";
+   const wallChoice=closedWalls.find(w=>!usedWalls.has(w))||closedWalls[0];
+   usedWalls.add(wallChoice);
    const stGrp=new Qt;
    if(wallChoice==="W"){stGrp.position.set(cx-(CELL/2-.56),0,cz);stGrp.rotation.y=0}
    else if(wallChoice==="E"){stGrp.position.set(cx+(CELL/2-.56),0,cz);stGrp.rotation.y=Math.PI}
@@ -6610,13 +6688,12 @@ function buildNightmareWing(){
    else{stGrp.position.set(cx,0,cz+(CELL/2-.56));stGrp.rotation.y=Math.PI/2}
    grp.add(stGrp);
    const desk=new St(new SA(.84,.95,1.38),propMat);desk.position.set(0,.475,0),desk.receiveShadow=!0,stGrp.add(desk);
-   const ledMat=new Lt({color:13382451,emissive:11141120,emissiveIntensity:1.05,roughness:.35});
+   const ledMat=new Lt({color:13382451,emissive:11141120,emissiveIntensity:1.1,roughness:.35});
    const led=new St(new SA(.14,.14,.14),ledMat);led.position.set(0,1.06,.56),stGrp.add(led);
-   const vPipe=new St(new dA(.032,.032,H-.95,8),metalMat);vPipe.position.set(-.34,(H+.95)/2,0),stGrp.add(vPipe);
-   const glowCable=new St(new dA(.016,.016,H-.95,6),ledMat);glowCable.position.set(-.28,(H+.95)/2,.08),stGrp.add(glowCable);
+   const vPipe=new St(new dA(.034,.034,H-.95,8),metalMat);vPipe.position.set(-.34,(H+.95)/2,0),stGrp.add(vPipe);
+   const glowCable=new St(new dA(.018,.018,H-.95,6),ledMat);glowCable.position.set(-.28,(H+.95)/2,.08),stGrp.add(glowCable);
    const cardMat=_nmPlaqueMat(plaqueCopy[pid]||[def.title,"STABILIZE STATION"]);
    const card=new St(new SA(.02,.52,.98),cardMat);card.position.set(-.47,1.82,0),stGrp.add(card);
-   // Add 3D prop inside stGrp facing +X (local inward)
    const propWrap=new Qt;stGrp.add(propWrap);
    const _origAdd=grp.add.bind(grp);grp.add=o=>propWrap.add(o);addProp(pid,0,0,1);grp.add=_origAdd;
    stGrp.traverse(ch=>{if(ch.isMesh){ch.userData.nmStationId=pid;targets.push(ch)}});
@@ -6624,51 +6701,80 @@ function buildNightmareWing(){
    boxes.push({minX:sx-(isNS?.72:.46),maxX:sx+(isNS?.72:.46),minZ:sz-(isNS?.46:.72),maxZ:sz+(isNS?.46:.72)});
    stations[pid]={id:pid,state:def.init(rng),ledMat,pos:{x:sx,z:sz}};botWps.push({x:cx,z:cz,lx:sx,lz:sz,label:def.title});
   }
+
+  // Place vintage 1986 decor (painting + brass light + ribbed radiator + optional horror graffiti) on a DIFFERENT free closed wall!
+  const decorWall=closedWalls.find(w=>!usedWalls.has(w));
+  if(decorWall){
+   usedWalls.add(decorWall);
+   const dGrp=new Qt;
+   if(decorWall==="W"){dGrp.position.set(cx-(CELL/2-.09),0,cz);dGrp.rotation.y=0}
+   else if(decorWall==="E"){dGrp.position.set(cx+(CELL/2-.09),0,cz);dGrp.rotation.y=Math.PI}
+   else if(decorWall==="N"){dGrp.position.set(cx,0,cz-(CELL/2-.09));dGrp.rotation.y=-Math.PI/2}
+   else{dGrp.position.set(cx,0,cz+(CELL/2-.09));dGrp.rotation.y=Math.PI/2}
+   grp.add(dGrp);
+   if(r===0){
+    // Entrance Wing B Directory Sign on the visible side wall right as you walk in!
+    const dirMat=_nmPlaqueMat(["WING B — AUXILIARY FLOOR",`STABILIZE ALL ${activeIds.length} STATIONS`,"FOLLOW CONDUITS TO EXIT BULKHEAD"]);
+    const dirFrame=new St(new SA(.04,.74,1.34),trimMat);dirFrame.position.set(.01,1.76,0),dGrp.add(dirFrame);
+    const dirFace=new St(new SA(.05,.62,1.22),dirMat);dirFace.position.set(.018,1.76,0),dGrp.add(dirFace);
+   }else{
+    const frm=new St(new SA(.04,.74,1.08),trimMat);frm.position.set(.01,1.78,0),dGrp.add(frm);
+    const art=new St(new SA(.05,.62,.96),_nmArtMat(r%3,rng));art.position.set(.018,1.78,0),dGrp.add(art);
+    const picLight=new St(new SA(.08,.03,.32),brassMat);picLight.position.set(.06,2.18,0),dGrp.add(picLight);
+   }
+   // Cast-iron ribbed radiator below painting
+   for(let rb=-3;rb<=3;rb++){
+    const fin=new St(new SA(.16,.54,.065),metalMat);fin.position.set(.12,.33,rb*.11),dGrp.add(fin);
+   }
+   const rPipe=new St(new dA(.022,.022,.82,6),metalMat);rPipe.position.set(.12,.41,.42),dGrp.add(rPipe);
+   // Subtle scratched horror message on alternate rooms
+   if(r>=1&&r%2===1){
+    const gf=new St(new SA(.01,.34,1.35),_nmGraffitiMat(graffitiLines[r%graffitiLines.length]));
+    gf.position.set(.015,1.25,1.15),dGrp.add(gf);
+   }
+  }
  }
 
- // Entrance 1986 brass sign in Room 0 (engraved environmental storytelling — no popup!)
- const p0=cellPos(cells[0]);
- const entrySignMat=_nmPlaqueMat(["WING B — AUXILIARY FLOOR","STABILIZE ALL STATIONS","FOLLOW OVERHEAD CONDUITS TO EXIT"]);
- const entrySign=new St(new SA(1.3,.64,.03),entrySignMat);
- entrySign.position.set(p0.x,1.72,p0.z-CELL/2+.1),grp.add(entrySign);
-
- // Place Exit Bulkhead + Brass Status Panel on a closed wall of the LAST room
- const lastC=cells[roomCount-1],pLast=cellPos(lastC);
- const lastHasS=!cellMap.has(lastC.gx+","+(lastC.gz+1));
- const lastHasE=!cellMap.has((lastC.gx+1)+","+lastC.gz);
- const exitAxis=lastHasS?"S":lastHasE?"E":"W";
- const exitDoorMat=new Lt({color:2896944,map:metalT.color,normalMap:metalT.normal,roughness:.48,metalness:.72});
- const exitLedMat=new Lt({color:13382451,emissive:11141120,emissiveIntensity:1.15});
- const exitDoor=new St(new SA(exitAxis==="S"?1.65:.2,2.45,exitAxis==="S"?.2:1.65),exitDoorMat);
- const exitLed=new St(new SA(exitAxis==="S"?.46:.09,.13,exitAxis==="S"?.09:.46),exitLedMat);
- if(exitAxis==="S"){
-  exitDoor.position.set(pLast.x,1.225,pLast.z+CELL/2-.12);
-  exitLed.position.set(pLast.x,2.62,pLast.z+CELL/2-.14);
- }else{
-  const sx=exitAxis==="E"?1:-1;
-  exitDoor.position.set(pLast.x+sx*(CELL/2-.12),1.225,pLast.z);
-  exitLed.position.set(pLast.x+sx*(CELL/2-.14),2.62,pLast.z);
- }
- exitDoor.userData.nmExit=exitLed.userData.nmExit=!0,grp.add(exitDoor,exitLed);
- targets.push(exitDoor,exitLed);
-
- // Physical Brass Exit Status Panel with one indicator bulb per station
+ // Heavy 1986 Industrial Exit Bulkhead + Hazard Stripes + Brass Status Panel on exitAxis of LAST room
+ const exGrp=new Qt;
+ if(exitAxis==="S"){exGrp.position.set(pLast.x,0,pLast.z+CELL/2-.1);exGrp.rotation.y=0}
+ else if(exitAxis==="N"){exGrp.position.set(pLast.x,0,pLast.z-CELL/2+.1);exGrp.rotation.y=Math.PI}
+ else if(exitAxis==="E"){exGrp.position.set(pLast.x+CELL/2-.1,0,pLast.z);exGrp.rotation.y=Math.PI/2}
+ else{exGrp.position.set(pLast.x-CELL/2+.1,0,pLast.z);exGrp.rotation.y=-Math.PI/2}
+ grp.add(exGrp);
+ const exitDoorMat=new Lt({color:2765102,map:metalT.color,normalMap:metalT.normal,roughness:.44,metalness:.76});
+ const exitLedMat=new Lt({color:13382451,emissive:11141120,emissiveIntensity:1.25});
+ const exitDoor=new St(new SA(1.68,2.44,.18),exitDoorMat);exitDoor.position.set(0,1.22,-.04),exGrp.add(exitDoor);
+ const exitFrameL=new St(new SA(.16,2.58,.24),metalMat);exitFrameL.position.set(-.9,1.29,-.04),exGrp.add(exitFrameL);
+ const exitFrameR=new St(new SA(.16,2.58,.24),metalMat);exitFrameR.position.set(.9,1.29,-.04),exGrp.add(exitFrameR);
+ const hazBar=new St(new SA(1.96,.22,.24),hazardMat);hazBar.position.set(0,2.56,-.04),exGrp.add(hazBar);
+ const exitWheel=new St(new dA(.22,.22,.05,16),brassMat);exitWheel.rotation.x=Math.PI/2,exitWheel.position.set(.35,1.22,-.16),exGrp.add(exitWheel);
+ const exitLed=new St(new SA(.48,.13,.1),exitLedMat);exitLed.position.set(0,2.76,-.06),exGrp.add(exitLed);
+ // Brass Bulkhead Status Panel with one live glowing indicator bulb per station
  const panelMat=_nmPlaqueMat(["BULKHEAD LOCK",`${activeIds.length} AUXILIARY SYSTEMS`]);
- const panelMesh=new St(new SA(exitAxis==="S"?.78:.03,.42,exitAxis==="S"?.03:.78),panelMat);
- if(exitAxis==="S")panelMesh.position.set(pLast.x+1.35,1.62,pLast.z+CELL/2-.1);
- else{const sx=exitAxis==="E"?1:-1;panelMesh.position.set(pLast.x+sx*(CELL/2-.1),1.62,pLast.z+1.35)}
- grp.add(panelMesh);
+ const panelMesh=new St(new SA(.82,.44,.04),panelMat);panelMesh.position.set(1.52,1.62,-.02),exGrp.add(panelMesh);
  activeIds.forEach((pid,idx)=>{
   const bMat=stations[pid].ledMat;
-  const bulb=new St(new Sa(.045,10,8),bMat);
-  const off=(idx-(activeIds.length-1)/2)*.14;
-  if(exitAxis==="S")bulb.position.set(pLast.x+1.35+off,1.3,pLast.z+CELL/2-.13);
-  else{const sx=exitAxis==="E"?1:-1;bulb.position.set(pLast.x+sx*(CELL/2-.13),1.3,pLast.z+1.35+off)}
-  grp.add(bulb);statusBulbs.push(bulb);
+  const bulb=new St(new Sa(.048,10,8),bMat);
+  const off=(idx-(activeIds.length-1)/2)*.15;
+  bulb.position.set(1.52+off,1.28,-.05),exGrp.add(bulb),statusBulbs.push(bulb);
  });
+ exGrp.traverse(ch=>{if(ch.isMesh){ch.userData.nmExit=!0;targets.push(ch)}});
+
+ // Floating 1986 dust motes drifting across the entire Nightmare Wing
+ const dustN=180,dustPos=new Float32Array(dustN*3);
+ for(let i=0;i<dustN;i++){
+  const rc=cells[i%cells.length],p=cellPos(rc);
+  dustPos[i*3]=p.x+(rng()-.5)*4.6;
+  dustPos[i*3+1]=.3+rng()*2.5;
+  dustPos[i*3+2]=p.z+(rng()-.5)*4.6;
+ }
+ const dustGeo=new Aa;dustGeo.setAttribute("position",new za(dustPos,3));
+ const dustMat=new E1({color:15259066,size:.028,transparent:!0,opacity:.36,depthWrite:!1});
+ const dustPts=new EU(dustGeo,dustMat);grp.add(dustPts);
 
  window._nmWing={
-  root:grp,stations,targets,exitLedMat,roomCount,flickerLights,botWps,
+  seed,root:grp,stations,targets,exitLedMat,roomCount,flickerLights,botWps,dustPts,
   space:{root:grp,boxes,bounds:{minX,maxX,minZ,maxZ},bedroom:!1}
  };
  return window._nmWing;
@@ -6679,7 +6785,7 @@ function enterNightmareWing(fromRemote=!1){
  w.root.visible=!0;
  Tt=NM_WING,eA=null;
  gt.position.set(0,1.65,38.3),la=Math.PI,ea=0;
- fA.fog.color.set(1448473),fA.fog.density=.016;
+ fA.fog.color.set(1317404),fA.fog.density=.015;
  f("room-label").innerHTML=`<span>NM</span> NIGHTMARE WING (${w.roomCount} ROOMS)`;
  ft.shadowMap.needsUpdate=!0;
  !fromRemote&&ra&&_A.sendAction("room_enter",{room:NM_WING,name:cp||"GUEST"});
@@ -6723,5 +6829,5 @@ const saveSettingsUsername=()=>{
 };
 f("mset-username-save")?.addEventListener("click",saveSettingsUsername);
 f("mset-username")?.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault(),saveSettingsUsername()}});
-const Ce=()=>{kq(),zm();const uInp=f("mset-username");uInp&&(uInp.value=getSavedUsername()||cp||""),updateUsernameCooldownUI();f("menu-settings-modal").hidden=!1,f("menu-settings-close").focus(),gl("wheel",0)},jm=()=>{f("menu-settings-modal").hidden||(f("menu-settings-modal").hidden=!0,gl("pickup",0))};f("menu-settings-btn").addEventListener("click",Ce),f("menu-settings-close").addEventListener("click",jm),f("menu-settings-modal").addEventListener("click",p=>{p.target===f("menu-settings-modal")&&jm()}),document.addEventListener("keydown",p=>{p.key==="Escape"&&!f("menu-settings-modal").hidden&&jm()}),document.addEventListener("mousemove",p=>{if(Fp){if(document.pointerLockElement===qa)oS(p.movementX,p.movementY);else{const t=f("emote-wheel").querySelector(".ew-svg").getBoundingClientRect();zr=0,jr=0,oS(p.clientX-(t.left+t.width/2),p.clientY-(t.top+t.height/2))}return}PA()&&!$A&&document.pointerLockElement===qa?(la-=p.movementX*.00165*cq,ea=pA.clamp(ea-p.movementY*.00165*cq,-1.4,1.4)):PA()&&!$A&&Xi&&jl&&(la-=(p.clientX-jl.x)*.00165*cq,ea=pA.clamp(ea-(p.clientY-jl.y)*.00165*cq,-1.4,1.4),jl={x:p.clientX,y:p.clientY}),ct==="inspecting"&&Xa!=="lock"&&gi&&BA&&Mr&&(BA.rotation.y+=(p.clientX-Mr.x)*.009,BA.rotation.x+=(p.clientY-Mr.y)*.009,Mr={x:p.clientX,y:p.clientY})});let _i=null;qa.addEventListener("mousedown",p=>{if(Fp){p.preventDefault(),zp(!!Gq);return}if(PA()&&ca.clicks++,PA()&&!$A&&p.button===0){if(document.pointerLockElement===qa){p.preventDefault(),Yq();return}_i={x:p.clientX,y:p.clientY}}PA()&&!$A&&(p.button===0||p.button===2)&&(p.preventDefault(),Im(),document.pointerLockElement!==qa&&(cr=!0,Xi=!0,jl={x:p.clientX,y:p.clientY},p.button===0&&Ql(!0))),ct==="inspecting"&&p.button===0&&(Lr={x:p.clientX,y:p.clientY},Xa!=="lock"&&(gi=!0,Mr=Lr))}),qa.addEventListener("click",p=>{if(_i){const t=_i;_i=null,PA()&&!$A&&Math.hypot(p.clientX-t.x,p.clientY-t.y)<7&&Yq();return}!$A&&Lr&&Math.hypot(p.clientX-Lr.x,p.clientY-Lr.y)<7&&aS(p.clientX,p.clientY),Lr=null}),window.addEventListener("mouseup",()=>{gi=!1,Xi=!1,jl=null,Mr=null}),window.addEventListener("wheel",p=>{ct==="inspecting"&&(p.preventDefault(),Np=pA.clamp(Np+p.deltaY*6e-4,.36,1.05))},{passive:!1});function $i(p){for(let t=p;t;t=t.parent)if(!t.visible)return!1;return!0}const KS=new ri,uS=new GA,ES=new rl(new x,.238),_p=new x,Bl=new Ut,hS=[[0,0],...Array.from({length:16},(p,t)=>[Math.cos(t*Math.PI/8)*.226,Math.sin(t*Math.PI/8)*.226])];function Xe(){Bl.set(0,0),Tp.setFromCamera(Bl,gt);const p=Tp.intersectObjects([...RA.wallClock.meshes],!1)[0];if(!p)return!1;const t=RA.occluders.filter(a=>$i(a)&&!RA.wallClock.meshes.has(a)),A=Tp.intersectObjects(t,!1)[0];return!A||A.distance>=p.distance-.008}function Oe(){if(uS.multiplyMatrices(gt.projectionMatrix,gt.matrixWorldInverse),KS.setFromProjectionMatrix(uS),RA.wallClock.face.getWorldPosition(ES.center),!KS.intersectsSphere(ES))return!1;const p=RA.occluders.filter(A=>$i(A)&&!RA.wallClock.meshes.has(A)),t=[...RA.wallClock.meshes];for(let A=0;A<hS.length;A++){const[a,l]=hS[A];if(_p.set(a,l,0).applyMatrix4(RA.wallClock.face.matrixWorld).project(gt),_p.z<-1||_p.z>1)continue;if(A===0)Bl.set(pA.clamp(_p.x,-.9999,.9999),pA.clamp(_p.y,-.9999,.9999));else{if(Math.abs(_p.x)>1||Math.abs(_p.y)>1)continue;Bl.set(_p.x,_p.y)}Tp.setFromCamera(Bl,gt);const r=Tp.intersectObjects(t,!1)[0];if(!r)continue;const q=Tp.intersectObjects(p,!1)[0];if(!q||q.distance>=r.distance-.008)return!0}return!1}function ye(p){const t=AA.terminal.stack.heldId;if(t===null)return!1;const A=AA.terminal.crates.find(a=>a.id===t).root;for(let a=p;a;a=a.parent)if(a===A)return!0;return!1}function ge(){Fi.setFromCamera(new Ut,gt),eA=null;const p=Tt===Ga?iA.duct:Tt===XA||Tt===HA?{targets:Tt===XA?iA.laundry.targets:[...iA.coffeePlay.targets.filter(a=>a.kind==="coffee-cup"),...iA.basement.targets,...iA.laundry.targets.filter(a=>a.kind==="laundry-knob")],occluders:[...iA.laundry.occluders,...iA.basement.walking.occluders]}:Tt===3?LA:Tt===1?RA:AA,t=p.targets.filter(a=>(a.kind!=="vent"||AA.terminal.escape.canReachVent(sA.state,zl.feet,gt.position,AA.terminal.stack.boxes))&&(!a.enabled||a.enabled())&&$i(a.root)),A=Fi.intersectObjects(t.map(a=>a.root),!1);if(A.length){const a=A[0],l=t.find(W=>W.root===a.object),r=l.object||l.drawer,q=W=>{for(let V=W;V;V=V.parent)if(V===r)return!0;return!1};Fi.intersectObjects(p.occluders.filter(W=>$i(W)&&!q(W)&&!ye(W)&&!(Tt===3&&LA.isHeldPart(W))),!1).find(W=>W.distance<a.distance-.025)||(eA=l)}nr.hidden=!0,nr.classList.toggle("observation-exit-prompt",Tt===3);if(Tt===NM_WING&&window._nmWing){const _rc=new ui;_rc.setFromCamera(new Ut(0,0),gt);const _h=_rc.intersectObjects(window._nmWing.targets,!1);let _nmHit=!1;if(_h.length&&_h[0].distance<4.2){const _o=_h[0].object;if(_o.userData.nmStationId){const _id=_o.userData.nmStationId,_def=window.AKUMU_PUZZLES[_id],_st=window._nmWing.stations[_id]?.state;nr.textContent=_st?.solved?`${_def?.title||_id} — STABILIZED`:`${$A?"TAP INTERACT":"E / CLICK"} — ${_def?.title||_id}`,nr.hidden=!1,_nmHit=!0}else if(_o.userData.nmExit){const _rem=Object.values(window._nmWing.stations).filter(x=>!x.state.solved).length;nr.textContent=_rem===0?`${$A?"TAP INTERACT":"E / CLICK"} — OPEN EXIT BULKHEAD`:`EXIT BULKHEAD LOCKED (${_rem} STATION${_rem>1?"S":""} REMAINING)`,nr.hidden=!1,_nmHit=!0}}const _ti=f("touch-interact");_ti&&(_ti.disabled=!_nmHit);if(window._nmWing.flickerLights){const _t=performance.now()*.001;for(const fl of window._nmWing.flickerLights){const wave=Math.sin(_t*fl.spd+fl.ph)*Math.sin(_t*fl.spd*2.7);fl.light.intensity=wave>.84?fl.base*.38:fl.base}}}(Tt===XA||Tt===HA)&&(nr.textContent="",nr.hidden=!0),Tt===3&&eA?.kind==="observation-exit"&&(nr.textContent=LA.model.solved?LA.model.doorOpen?"EXIT OPEN — WALK THROUGH":$A?"TAP INTERACT TO OPEN EXIT":"E / LEFT CLICK — OPEN EXIT":"EXIT LOCKED — RESTORE THE ARCHIVE",nr.hidden=!1);if(nr.hidden&&ra&&PA()){const held=getLocalHeldItem(),pt=held?findPassTargetTeammate():null;if(held&&pt){nr.textContent=pt.held?`PRESS G — SWAP ${held.label.toUpperCase()} WITH ${pt.name.toUpperCase()}`:`PRESS G — PASS ${held.label.toUpperCase()} TO ${pt.name.toUpperCase()}`,nr.hidden=!1}}}function Be(p){if(!um)return;const t=Ci?xt.openingTime():(p-Kq)/1e3,A=Ne(t);hr.style.opacity=String(A.veil),gt.position.set(...A.position),ea=A.pitch,la=A.yaw,f("opening-caption").textContent=A.caption,A.done&&(Ir=Mp,ct="playing",La(),hr.style.opacity=0,f("opening-caption").textContent="",mp(Nq),jA())}function ve(p){const t=(ip.has("KeyW")||ip.has("ArrowUp")?1:0)-(ip.has("KeyS")||ip.has("ArrowDown")?1:0),A=(ip.has("KeyD")||ip.has("ArrowRight")?1:0)-(ip.has("KeyA")||ip.has("ArrowLeft")?1:0),a=new Ut(A+(xl?.axis.x||0),-t+(xl?.axis.y||0));a.length()>1&&a.normalize();const _spr=Tt!==Ga&&(ip.has("ShiftLeft")||ip.has("ShiftRight")||(xl&&Math.hypot(xl.axis.x,xl.axis.y)>.88));const l=(Tt===Ga?1.22:Tt===2?1.75:Tt===XA||Tt===HA?1.95*iA.coffeePlay.model.multiplier:Tt===NM_WING?2.05:1.55)*(_spr?1.52:1);a.multiplyScalar(l),(Tt===XA||Tt===HA)&&l===1.575&&qp.length()>l&&qp.setLength(l),qp.lerp(a,1-Math.exp(-p*13));const r=(qp.x*Math.cos(la)+qp.y*Math.sin(la))*p,q=(-qp.x*Math.sin(la)+qp.y*Math.cos(la))*p,i=Qi(!0),W=Tt===2?Gd(gt.position,r,q,AA.boxes,AA.terminal.stack.boxes,i.bounds,zl,p):Tt===XA||Tt===HA?nR(gt.position,r,q,i.boxes,i.bounds,iA.puzzle.stairDoorLocked):iq(gt.position,r,q,i.boxes,i.bounds),V=Math.hypot(W.x-gt.position.x,W.z-gt.position.z);ca.distance+=V,Tt===2&&(zl={feet:W.feet,fallSpeed:W.fallSpeed}),gt.position.set(W.x,Tt===Ga?Wq:Tt===XA||Tt===HA?pA.damp(gt.position.y,iA.basement.floorAt(W.x,W.z)+1.65,14,p):Tt===2?pA.damp(gt.position.y,1.65+W.feet,14,p):1.65,W.z),Tt!==2||W.grounded?uq+=V:uq=0,uq>.62&&(Tt===Ga?dq.step(gt.position):Tt===HA?iA.basement.sound.step(gt.position,hR(W.x,W.z),W.z<uA.maxZ):xt.footstep(Tt>=3||Tt===2&&W.feet<.1?"storage":"bedroom"),uq=0)}function nS(p){requestAnimationFrame(nS);const t=Math.max(0,(p-kr)/1e3),A=Math.min(t,.05);if(kr=p,ct==="loading"||ct==="loading-error")return;if(ct==="menu"){Ua.render(p);return}Ir!==null&&kp===null&&!document.hidden&&(ct==="playing"&&!pa||ct==="inspecting"||ct==="computer"||ct==="key-found")&&(ga+=t,ca.roomTime[Tt]=(ca.roomTime[Tt]||0)+t);{const sh=f("speedrun-hud");if(sh){const show=!!Ea.speedTimer&&ia!=="demo"&&Ir!==null&&ct!=="menu"&&ct!=="ending";sh.hidden=!show;if(show){f("speedrun-time").textContent=Jp(ga);const pb=getMyBestTime(ra),sp=f("speedrun-pace");if(sp&&pb){const diff=Math.round(ga)-pb;sp.textContent=(diff<=0?"-":"+")+Jp(Math.abs(diff)),sp.className=diff<=0?"ahead":"behind"}else if(sp){sp.textContent="",sp.className=""}const sr=f("speedrun-room");if(sr){const rMap={1:["R1",ca.roomTime[1]||0],2:["R2",ca.roomTime[2]||0],4:["R3",(ca.roomTime[4]||0)+(ca.roomTime[5]||0)],5:["R3",(ca.roomTime[4]||0)+(ca.roomTime[5]||0)],6:["B1",ca.roomTime[6]||0]};const cur=rMap[Tt]||["R1",0];sr.textContent=`${cur[0]} ${Jp(cur[1])}`}}}}if(ia==="nightmare"&&ct!=="menu"){const flk=Math.sin(p*.017)*Math.sin(p*.043);const dip=flk>.91?(0.52+Math.sin(p*.19)*.12):0.78;ft.toneMappingExposure=dip}else if(ct!=="menu"&&ft.toneMappingExposure!==1.2){ft.toneMappingExposure=1.2}const a=!document.hidden&&(ct==="opening"||ct==="playing"&&!pa||ct==="inspecting"||ct==="computer"||ct==="ending"||ct==="key-found");if(a&&(Mp+=A),Fl.update(t,ct==="playing"&&!pa&&!wp&&!document.hidden),ct==="menu"&&(gt.position.set(1.3,1.6,1.25),la=.85+Math.sin(p*8e-5)*.035,ea=-.04),ct==="opening"&&Be(p),PA()&&ve(A),Ye(A,t),ne(t),gt.rotation.set(ea,la,0),gt.updateMatrixWorld(),ra&&ct!=="menu"){p-lS>50&&(lS=p,_A.sendState({name:cp||"GUEST",coat:_A.localCoat,acc:_A.localAcc,eye:_A.localEye,neck:_A.localNeck,modelUrl:_A.isPublic?"":(Ea.modelUrl||""),modelRot:_A.isPublic?0:(Number(Ea.modelRot)||0),deviceId:typeof getDeviceId=="function"?getDeviceId():"",ipHash:window._akumuIpHash||"",prog:{dr:sA?.state?.drawer||"",bar:sA?.state?.barricade||"",key:sA?.state?.key||"",door:sA?.state?.door||"",r2p:AA?.terminal?.puzzle?.powered?1:0,r2s1:AA?.terminal?.puzzle?.completed?1:0,r2s2:AA?.terminal?.puzzle?.stageTwoCompleted?1:0,vent:AA?.vent?.isOpen?1:0,nm:window._nmWing?Object.keys(window._nmWing.stations).filter(k=>window._nmWing.stations[k].state.solved):[]},x:gt.position.x,y:gt.position.y-1.65,z:gt.position.z,yaw:la,pitch:ea,room:Tt,escaped:ct==="ending",phase:ct==="loading"||ct==="loading-error"?"loading":ct==="opening"?"opening":ct==="ending"?"ending":"playing",pose:Me(),held:mS(),emote:performance.now()<_localEmoteUntil?_localEmote:"",emoteSeq:_localEmoteSeq,emotePing:performance.now()<_localEmoteUntil?_localEmotePing:null,tx:walkieState.transmitting,stats:{puzzles:ca.puzzles||0,crates:ca.crates||0,distance:+(ca.distance||0).toFixed(1),interactions:ca.interactions||0,emotes:ca.emotes||0,pings:ca.pings||0}})),Je(p),updateWalkieProximity();for(const m of Pp.values()){if(m.isBot){try{typeof updateBotMovement=="function"&&updateBotMovement(m,p,A)}catch{}}const o=m.x,U=m.z,R=1-Math.exp(-A*10);m.x=pA.lerp(m.x,m.tx,R),m.y=pA.lerp(m.y,m.ty,R),m.z=pA.lerp(m.z,m.tz,R);let N=m.tyaw-m.yaw;for(;N>Math.PI;)N-=Math.PI*2;for(;N<-Math.PI;)N+=Math.PI*2;m.yaw+=N*R,m.pitch=pA.lerp(m.pitch,m.tpitch,R);const s=Math.hypot(m.x-o,m.z-U),Z=s>.0025,b=VS(Tt,m.room);m.lie=m.tlie>=m.lie?pA.lerp(m.lie,m.tlie,1-Math.exp(-A*8)):m.lie+(m.tlie-m.lie)*Math.min(1,A*5),m.lie>.999&&(m.x=m.tx,m.y=m.ty,m.z=m.tz,m.yaw=m.tyaw);const d=pA.smoothstep(m.lie,0,1),e=1-d;m.figure.root.visible=(ct==="opening"||ct==="playing"||ct==="inspecting"||ct==="computer"||ct==="key-found")&&b,m.figure.root.position.set(pA.lerp(m.x,m.bedX,d),pA.lerp(m.y,Xl.y,d),pA.lerp(m.z,Xl.z,d));let c=m.yaw%(Math.PI*2);c>Math.PI&&(c-=Math.PI*2),c<-Math.PI&&(c+=Math.PI*2),m.figure.root.rotation.set(-Math.PI/2*d,c*e,0),m.figure.updateStanding(A,Z&&d<.05,m.pitch,p,d,m.pose||"stand",m.held||""),animateCustomGlbAvatar(m.figure,A,Z&&d<.05,p,m.pose||"stand",p<(m._glbEmoteUntil||0)?m._glbEmote:""),Z&&d<.05&&(m.stepDist=(m.stepDist||0)+s,m.stepDist>.62&&(m.stepDist=0,km(m.figure.root.position,m.room===Tt,"step")))}}if(Tt===XA||Tt===HA){const m=iA.coffeePlay,o=ct==="playing"&&!pa&&!document.hidden;m.update(o?t:0,gt),iA.coffeeSound.update(o,m.model.brewing,m.model.signals)}PA()?ge():eA=null;const l=Tt===1&&Ir!==null&&!document.hidden&&!pa&&!wp&&["playing","inspecting","key-found"].includes(ct),r=(ct==="playing"||ct==="key-found")&&l;Yr.update(t,r&&Oe(),l,r&&Xe()),RA.wallClock.update(Yr.seconds),xt.setClockTicking(Yr.ticking&&l&&!xt.scareBusy,RA.wallClock.position),l&&ct!=="key-found"&&Yr.narratorPending&&xt.clockVoice()&&(Yr.markNarrated(),yl("clock")),Tt===1&&ct==="inspecting"&&Xa==="photo"&&!pa&&!document.hidden&&!hm&&Jr!==null&&ga-Jr>=5&&xt.photoVoice()&&(hm=!0),Tt===2&&!document.hidden&&!pa&&AA.strawHat.update(t)&&(ft.shadowMap.needsUpdate=!0),Tt===2&&yi&&ct==="inspecting"&&Xa==="envelope"&&AA.envelope.opened&&!pa&&!document.hidden&&xt.letterVoice()&&(yi=!1,nm=!0),Tt===2&&!Em&&hq!==null&&p/1e3-hq>=2&&!document.hidden&&!pa&&!wp&&["playing","inspecting","computer"].includes(ct)&&xt.startPCStartup()&&(Em=!0);const q=AA.terminal.puzzle.assistance;q.update()&&zi.refreshAssistance(),Tt===2&&!document.hidden&&!pa&&!wp&&["playing","inspecting","computer"].includes(ct)&&q.pending&&xt.assistanceVoice()&&q.markAnnounced();const i=RA.targets.find(m=>m.kind==="drawer");if(Tt===1&&Math.abs(Eq-(i.open?.32:0))>.001&&(ft.shadowMap.needsUpdate=!0),Eq=pA.damp(Eq,i.open?.32:0,7,a&&Tt===1?A:0),i.drawer.position.z=Eq,sA.update(A,Mp,a,ct==="inspecting"&&Xa==="lock",Tt===1)&&(ft.shadowMap.needsUpdate=!0),Tt===2&&PA()&&AA.terminal.updateCarried(gt,Qi().boxes,Jl)&&(ft.shadowMap.needsUpdate=!0),f("box-notice").hidden=!PA()||p>=HV,Ie(a?t:0),Tt===3){LA.update(a&&ct!=="ending"?t:0,a&&ct!=="ending"?A:0,gt,!xt.recognitionSilenced&&(!xt.doorVoice||xt.ctx?.currentTime>=xt.doorVoice.cooldownUntil)),(LA.model.held!==null||LA.model.tapes.some(m=>m.falling)||Math.abs(LA.exit.rotation.y-(LA.model.doorOpen?-1.4:0))>.002)&&(ft.shadowMap.needsUpdate=!0),LA.sound.update(LA.model,a&&ct!=="ending");for(const m of LA.model.signals.splice(0))LA.sound.signal(m,LA.model);LA.model.exit(gt.position)&&Hi(!1)}const W=em.sample(ga),V=XV.sample(Mp)*W;RA.ambient.intensity=.35*(.08+.92*W),RA.moonlight.intensity=19*(.28+.72*W),RA.lamp.intensity=27*V,RA.spill.intensity=1.6*V,RA.bounce.intensity=.8*V,RA.bulbMaterial.emissiveIntensity=1.35*V,RA.dust.rotation.y=Math.sin(p*4e-5)*.025,a&&Ll.active&&(Ll.update(t),Ll.active||(Rm?.(),Rm=null,xt.finishSpiderScare(),fp(!1))),a&&xt.update(Mp,V,gt.position,la,ea,Tt===1&&PA(),Tt!==1?"storage":"bedroom"),Tt===2&&(AA.terminal.computer.getWorldPosition(Ym),Ym.y+=.34,xt.updatePCBeacon(!document.hidden&&!pa&&["playing","inspecting"].includes(ct)&&!!xt.pcStartupVoice?.ended,Ym)),xl?.update(PA(),(Tt===XA||Tt===HA)&&iA.coffeePlay.model.heldFull&&(!eA||eA.kind==="coffee-cup")?"DRINK":"INTERACT"),f("touch-drop").hidden=!$A||!PA()||!$V(),ct!=="opening"&&ct!=="ending"&&(f("opening-caption").textContent=Tt>=Ga?"":Tt===3?pa?"":LA.model.caption||(LA.model.events.live?"":xt.narratorCaption()):["playing","inspecting","computer"].includes(ct)&&!pa?xt.narratorCaption():""),f("pc-startup-caption").textContent=Tt===2&&!pa&&!document.hidden&&["playing","inspecting","computer"].includes(ct)?xt.pcStartupCaption():"";const S=Ir!==null&&["playing","inspecting","computer","key-found"].includes(ct);if(f("run-timer").hidden=!S,S&&(f("run-timer").textContent=Jp(ga)),ct==="ending"){const m=Gr?xt.escapeTime():(p-BV)/1e3,o=m-.75,U=Gr?Math.max(4.2,.75+xt.escapeVoice.duration+.3):4.2;hr.style.opacity=String(Te((m-1.95)/2.2)),f("ending-caption").textContent=Gr&&o>=0&&o<2.34?"(Narrator) One door down.":Gr&&o>=2.5&&o<5.05?"(Narrator) How many more until you remember?":"",ia==="demo"&&Tt===3&&(document.hidden||Tr.update(m,()=>xt.startDemoInvitation()),f("ending-caption").textContent=Tr.caption,f("play-full-version").hidden=!Tr.complete),f("escape-time").hidden=!(Tt===1||Tt>=XA)||m<U,f("escape-actions-bar")&&(f("escape-actions-bar").hidden=!(ia==="demo"||Tt>=XA)||m<U),f("escape-restart-run")&&(f("escape-restart-run").hidden=!(Tt>=XA)||m<U||ra||ia==="demo"),f("escape-time").innerHTML="Escaped in "+Jp(kp)+(ia!=="demo"&&lastEscapePB&&lastEscapePB.improved?(lastEscapePB.isNewRecord?`<span class="escape-pb-badge">★ NEW #1 RECORD</span>`:lastEscapePB.deltaSec>0?`<span class="escape-pb-badge">★ NEW PB (-${Jp(lastEscapePB.deltaSec)})</span>`:`<span class="escape-pb-badge">★ PB SAVED</span>`):""),f("opening-caption").textContent=m>=U?"TO BE CONTINUED...":"";const R=f("ending-stats"),N=(ra||Tt===1||Tt>=XA)&&m>=U;if(R.hidden=!N,N){if(!vV){vV=!0,eq=!0,ca.scrollPos=0;let coopHtml="";if(ra){const roster=[{id:_A.id,name:cp||"GUEST",puzzles:ca.puzzles||0,crates:ca.crates||0,distance:+(ca.distance||0).toFixed(1),interactions:ca.interactions||0,emotes:ca.emotes||0,pings:ca.pings||0}];for(const av of Pp.values()){const st=coopStats.get(av.id)||(av.isBot?{puzzles:1,crates:1,distance:+(ca.distance*.82).toFixed(1),interactions:Math.max(2,Math.round(ca.interactions*.5)),emotes:2,pings:1}:{puzzles:0,crates:0,distance:0,interactions:0,emotes:0,pings:0});roster.push({id:av.id,name:av.name||"GUEST",puzzles:st.puzzles||0,crates:st.crates||0,distance:st.distance||0,interactions:st.interactions||0,emotes:st.emotes||0,pings:st.pings||0})}const usedTitles=new Set,assignTitle=pl=>{if(ca.firstEscaper&&pl.name===ca.firstEscaper&&!usedTitles.has("THE PATHFINDER")){usedTitles.add("THE PATHFINDER");return"★ THE PATHFINDER"}if(pl.puzzles>=2&&!usedTitles.has("THE LOCKBREAKER")){usedTitles.add("THE LOCKBREAKER");return"★ THE LOCKBREAKER"}if(pl.crates>=2&&!usedTitles.has("THE HEAVY LIFTER")){usedTitles.add("THE HEAVY LIFTER");return"★ THE HEAVY LIFTER"}if((pl.pings>=2||pl.emotes>=3)&&!usedTitles.has("THE SIGNALMAN")){usedTitles.add("THE SIGNALMAN");return"★ THE SIGNALMAN"}if(pl.distance>=30&&!usedTitles.has("THE SCOUT")){usedTitles.add("THE SCOUT");return"★ THE SCOUT"}return"★ SURVIVOR"};coopHtml=`<div class="ending-stat-section">CO-OP SQUAD REPORT (${roster.length} PLAYERS)</div>`+roster.map(pl=>`<div class="ending-coop-card"><div class="ending-coop-header"><span class="ending-coop-name">${pl.name}${pl.id===_A.id?" (YOU)":""}</span><span class="ending-coop-title">${assignTitle(pl)}</span></div><div class="ending-coop-grid"><span>Puzzles Solved: <strong>${pl.puzzles}</strong></span><span>Crates Stacked: <strong>${pl.crates}</strong></span><span>Smart Pings: <strong>${pl.pings}</strong></span><span>Emotes Used: <strong>${pl.emotes}</strong></span><span>Interactions: <strong>${pl.interactions}</strong></span><span>Distance: <strong>${pl.distance} m</strong></span></div></div>`).join("")}const s=[["section","RUN SUMMARY"],["Total Time",Jp(kp)],["Best Time",(()=>{if(ji||xi)return Jp(kp);const Z="akumu_best_time_"+(ia||"normal");let b=kp,d=!1;try{const e=parseFloat(localStorage.getItem(Z));!Number.isFinite(e)||kp<e?(b=kp,d=!0,localStorage.setItem(Z,String(kp))):b=e}catch{}return d?Jp(b)+" ★ NEW RECORD":Jp(b)})()],...(ra&&ca.firstEscaper?[["First Through Exit",ca.firstEscaper]]:[]),["Total Clicks",String(ca.clicks)],["Total Interactions",String(ca.interactions)],["Distance Walked",`${ca.distance.toFixed(1)} m`],["section","ROOM SPLITS"],...(()=>{const SPLIT_KEY="akumu_best_splits_v1";let best={};try{best=JSON.parse(localStorage.getItem(SPLIT_KEY)||"{}")||{}}catch{}const rooms=[["r1","Room 01 — The Bedroom",ca.roomTime[1]||0],["r2","Room 02 — Storage",ca.roomTime[2]||0],["r3","Room 03 — Laundry",(ca.roomTime[4]||0)+(ca.roomTime[5]||0)],["r4","The Basement",ca.roomTime[6]||0]];let changed=!1;const rows=rooms.map(([rk,lbl,sec])=>{const sInt=Math.round(sec);if(ia==="demo"||sInt<1)return[lbl,Jp(sec)];const prev=best[rk];if(!Number.isFinite(prev)||sInt<prev){const diff=Number.isFinite(prev)?prev-sInt:0;best[rk]=sInt,changed=!0;return[lbl,`<span class="gold-split">${Jp(sec)}</span><span class="split-delta gold">★ GOLD${diff>0?" (-"+Jp(diff)+")":""}</span>`]}const diff=sInt-prev;return[lbl,`${Jp(sec)}<span class="split-delta slow">${diff===0?"±0:00":"+"+Jp(diff)}</span>`]});if(changed)try{localStorage.setItem(SPLIT_KEY,JSON.stringify(best))}catch{}return rows})(),["section",`ACHIEVEMENTS (${ol.size} / ${Qr.length})`],...Qr.map(Z=>[Z.title,ol.has(Z.id)?"★ UNLOCKED":"◇ LOCKED"])];f("ending-stats-inner").innerHTML=coopHtml+s.map(([Z,b])=>Z==="section"?`<div class="ending-stat-section">${b}</div>`:`<div class="ending-stat-row"><span>${Z}</span><span>${b}</span></div>`).join(""),R.scrollTop=0}if(eq){const s=Math.max(0,R.scrollHeight-R.clientHeight);s>0&&(ca.scrollPos=((ca.scrollPos||0)+22*t)%(s+45),R.scrollTop=Math.min(s,ca.scrollPos))}}}if(ct==="key-found"){const m=ga-wV;Lp.rotation.y=-.22+Math.sin(m*1.3)*.18,ft.render(fA,gt);const o=ft.autoClear;ft.autoClear=!1,ft.clearDepth(),ft.render(Hp,Wp),ft.autoClear=o,m>=2.3&&Iq()}else ct==="inspecting"?(sA.updateInspection(BA,A),Xa==="lock"&&sA.state.drawer!=="locked"&&(Ml.querySelector(".inspect-heading>p:last-child").textContent="The latch is open. Close this view, then pull the drawer."),ft.setClearColor(659471,1),Wp.position.z=pA.damp(Wp.position.z,Np,10,A),ft.render(Hp,Wp)):(Tt===3&&ct!=="ending"&&LA.renderLive(ft,fA,p/1e3),ft.render(fA,gt));Ll.render(ft,gt.aspect)}if(window.addEventListener("resize",()=>{La(),gt.aspect=Wp.aspect=innerWidth/innerHeight,gt.updateProjectionMatrix(),Wp.updateProjectionMatrix(),ft.setSize(innerWidth,innerHeight),Fl.resize()}),qa.addEventListener("webglcontextlost",p=>{p.preventDefault(),La(),f("error").hidden=!1,f("error").textContent="The graphics connection was interrupted. Reload the page to return to AKUMU."}),xl=te({enabled:()=>$A,canvas:qa,getState:()=>ct,canMove:PA,onLook(p,t){la-=p*.003,ea=pA.clamp(ea-t*.003,-1.4,1.4)},onRotate(p,t){BA&&Xa!=="lock"&&(BA.rotation.y+=p*.009,BA.rotation.x+=t*.009)},onZoom(p){ct==="inspecting"&&(Np=pA.clamp(Np*p,.36,1.05))},onTap:aS,onInteract:Yq,onPause:()=>mp(!0)}),$A&&(f("pause").querySelector("p:not(.eyebrow)").textContent="Tap to return to the room.",f("pause").querySelector("small").textContent="Left stick to move · Swipe to look · Tap to interact",f("close-inspect").textContent="CLOSE"),jA(),["normal","nightmare"].includes(new URLSearchParams(location.search).get("akumuStart"))){const modeParam=new URLSearchParams(location.search).get("akumuStart");const p=new URL(location.href);p.searchParams.delete("akumuStart");try{history.replaceState(null,"",p.href)}catch{}ia=modeParam==="nightmare"?"nightmare":"normal",ra=!1;let savedName="";try{savedName=localStorage.getItem("akumu_last_name_v1")||""}catch{}if(savedName&&Rd(savedName).ok){f("player-name").value=savedName,Ol(!1),setTimeout(()=>{try{Fm()}catch{}},80)}else Ol(!1)}new URLSearchParams(location.search).has("debug")&&(bm(),window.__AKUMU__={get laundryContinuation(){return iA},laundryJourney:bp,basementJourney:$a,get reception(){return Ua},get startupReady(){return _V},surfaceBuildStats:tm,graphicsQuality:Fl,demoInvitation:Tr,get gameMode(){return ia},get observation(){return LA},beginRoomTwoPassage:Km,get storageEnteredAt(){return hq},get pcStartupPlayed(){return Em},get crateFeet(){return zl.feet},get currentRoom(){return Tt},get playerName(){return cp},storage:AA,progression:ep,getSpace:Qi,finishGame:Hi,mp:_A,remoteAvatars:Pp,applyRemoteState:sS,setMultiplayerTest(p){ra=p,jA()},triggerLocalEmote:Mm,openEmoteWheel:Jm,closeEmoteWheel:zp,setEmoteWheelHover:xr,spawnPingMarker:cm,walkieState,updateWalkieUI,buildGameSnapshot,applyGameSnapshot,syncTeamRoom,coopStats,startGame(){Di()},get state(){return ct},get elapsed(){return Mp},get paused(){return pa},get busy(){return wp},touchMode:$A,touchInput:xl,get dragLook(){return cr},get letterVoicePlayed(){return nm},get letterVoicePending(){return yi},get photoVoicePlayed(){return hm},get photoInspectSeconds(){return Jr===null?0:Math.max(0,ga-Jr)},clockAttention:Yr,blackout:em,get runSeconds(){return ga},spiderScare:Ll,camera:gt,room:RA,puzzle:sA,renderer:ft,faults:XV,audio:xt,get openingTime(){return um?Ci?xt.openingTime():(performance.now()-Kq)/1e3:0},get openingUsesAudio(){return Ci},get keyFoundModel(){return Lp},get focused(){return eA},get inspected(){return BA},get inspectionKind(){return Xa},get inspectDistance(){return Np},setView(p,t,A=0,a=0){Tt===2&&(zl={feet:0,fallSpeed:0}),gt.position.set(p,Tt===Ga?Wq:Tt===XA||Tt===HA?iA.basement.floorAt(p,t)+1.65:1.65,t),la=A,ea=a,gt.rotation.set(ea,la,0),gt.rotation.order="YXZ",gt.updateMatrixWorld()},interact:Yq,exitInspection:Gm,keys:ip,wheelScreen(p){const t=BA?.getObjectByName("wheel-"+p);if(!t)return null;t.updateWorldMatrix(!0,!1);const A=t.getWorldPosition(new x).add(new x(0,0,.04)).project(Wp);return{x:(A.x+1)*innerWidth/2,y:(1-A.y)*innerHeight/2}}}),requestAnimationFrame(nS)})();
+const Ce=()=>{kq(),zm();const uInp=f("mset-username");uInp&&(uInp.value=getSavedUsername()||cp||""),updateUsernameCooldownUI();f("menu-settings-modal").hidden=!1,f("menu-settings-close").focus(),gl("wheel",0)},jm=()=>{f("menu-settings-modal").hidden||(f("menu-settings-modal").hidden=!0,gl("pickup",0))};f("menu-settings-btn").addEventListener("click",Ce),f("menu-settings-close").addEventListener("click",jm),f("menu-settings-modal").addEventListener("click",p=>{p.target===f("menu-settings-modal")&&jm()}),document.addEventListener("keydown",p=>{p.key==="Escape"&&!f("menu-settings-modal").hidden&&jm()}),document.addEventListener("mousemove",p=>{if(Fp){if(document.pointerLockElement===qa)oS(p.movementX,p.movementY);else{const t=f("emote-wheel").querySelector(".ew-svg").getBoundingClientRect();zr=0,jr=0,oS(p.clientX-(t.left+t.width/2),p.clientY-(t.top+t.height/2))}return}PA()&&!$A&&document.pointerLockElement===qa?(la-=p.movementX*.00165*cq,ea=pA.clamp(ea-p.movementY*.00165*cq,-1.4,1.4)):PA()&&!$A&&Xi&&jl&&(la-=(p.clientX-jl.x)*.00165*cq,ea=pA.clamp(ea-(p.clientY-jl.y)*.00165*cq,-1.4,1.4),jl={x:p.clientX,y:p.clientY}),ct==="inspecting"&&Xa!=="lock"&&gi&&BA&&Mr&&(BA.rotation.y+=(p.clientX-Mr.x)*.009,BA.rotation.x+=(p.clientY-Mr.y)*.009,Mr={x:p.clientX,y:p.clientY})});let _i=null;qa.addEventListener("mousedown",p=>{if(Fp){p.preventDefault(),zp(!!Gq);return}if(PA()&&ca.clicks++,PA()&&!$A&&p.button===0){if(document.pointerLockElement===qa){p.preventDefault(),Yq();return}_i={x:p.clientX,y:p.clientY}}PA()&&!$A&&(p.button===0||p.button===2)&&(p.preventDefault(),Im(),document.pointerLockElement!==qa&&(cr=!0,Xi=!0,jl={x:p.clientX,y:p.clientY},p.button===0&&Ql(!0))),ct==="inspecting"&&p.button===0&&(Lr={x:p.clientX,y:p.clientY},Xa!=="lock"&&(gi=!0,Mr=Lr))}),qa.addEventListener("click",p=>{if(_i){const t=_i;_i=null,PA()&&!$A&&Math.hypot(p.clientX-t.x,p.clientY-t.y)<7&&Yq();return}!$A&&Lr&&Math.hypot(p.clientX-Lr.x,p.clientY-Lr.y)<7&&aS(p.clientX,p.clientY),Lr=null}),window.addEventListener("mouseup",()=>{gi=!1,Xi=!1,jl=null,Mr=null}),window.addEventListener("wheel",p=>{ct==="inspecting"&&(p.preventDefault(),Np=pA.clamp(Np+p.deltaY*6e-4,.36,1.05))},{passive:!1});function $i(p){for(let t=p;t;t=t.parent)if(!t.visible)return!1;return!0}const KS=new ri,uS=new GA,ES=new rl(new x,.238),_p=new x,Bl=new Ut,hS=[[0,0],...Array.from({length:16},(p,t)=>[Math.cos(t*Math.PI/8)*.226,Math.sin(t*Math.PI/8)*.226])];function Xe(){Bl.set(0,0),Tp.setFromCamera(Bl,gt);const p=Tp.intersectObjects([...RA.wallClock.meshes],!1)[0];if(!p)return!1;const t=RA.occluders.filter(a=>$i(a)&&!RA.wallClock.meshes.has(a)),A=Tp.intersectObjects(t,!1)[0];return!A||A.distance>=p.distance-.008}function Oe(){if(uS.multiplyMatrices(gt.projectionMatrix,gt.matrixWorldInverse),KS.setFromProjectionMatrix(uS),RA.wallClock.face.getWorldPosition(ES.center),!KS.intersectsSphere(ES))return!1;const p=RA.occluders.filter(A=>$i(A)&&!RA.wallClock.meshes.has(A)),t=[...RA.wallClock.meshes];for(let A=0;A<hS.length;A++){const[a,l]=hS[A];if(_p.set(a,l,0).applyMatrix4(RA.wallClock.face.matrixWorld).project(gt),_p.z<-1||_p.z>1)continue;if(A===0)Bl.set(pA.clamp(_p.x,-.9999,.9999),pA.clamp(_p.y,-.9999,.9999));else{if(Math.abs(_p.x)>1||Math.abs(_p.y)>1)continue;Bl.set(_p.x,_p.y)}Tp.setFromCamera(Bl,gt);const r=Tp.intersectObjects(t,!1)[0];if(!r)continue;const q=Tp.intersectObjects(p,!1)[0];if(!q||q.distance>=r.distance-.008)return!0}return!1}function ye(p){const t=AA.terminal.stack.heldId;if(t===null)return!1;const A=AA.terminal.crates.find(a=>a.id===t).root;for(let a=p;a;a=a.parent)if(a===A)return!0;return!1}function ge(){Fi.setFromCamera(new Ut,gt),eA=null;const p=Tt===Ga?iA.duct:Tt===XA||Tt===HA?{targets:Tt===XA?iA.laundry.targets:[...iA.coffeePlay.targets.filter(a=>a.kind==="coffee-cup"),...iA.basement.targets,...iA.laundry.targets.filter(a=>a.kind==="laundry-knob")],occluders:[...iA.laundry.occluders,...iA.basement.walking.occluders]}:Tt===3?LA:Tt===1?RA:AA,t=p.targets.filter(a=>(a.kind!=="vent"||AA.terminal.escape.canReachVent(sA.state,zl.feet,gt.position,AA.terminal.stack.boxes))&&(!a.enabled||a.enabled())&&$i(a.root)),A=Fi.intersectObjects(t.map(a=>a.root),!1);if(A.length){const a=A[0],l=t.find(W=>W.root===a.object),r=l.object||l.drawer,q=W=>{for(let V=W;V;V=V.parent)if(V===r)return!0;return!1};Fi.intersectObjects(p.occluders.filter(W=>$i(W)&&!q(W)&&!ye(W)&&!(Tt===3&&LA.isHeldPart(W))),!1).find(W=>W.distance<a.distance-.025)||(eA=l)}nr.hidden=!0,nr.classList.toggle("observation-exit-prompt",Tt===3);if(Tt===NM_WING&&window._nmWing){const _rc=new ui;_rc.setFromCamera(new Ut(0,0),gt);const _h=_rc.intersectObjects(window._nmWing.targets,!1);let _nmHit=!1;if(_h.length&&_h[0].distance<4.2){const _o=_h[0].object;if(_o.userData.nmStationId){const _id=_o.userData.nmStationId,_def=window.AKUMU_PUZZLES[_id],_st=window._nmWing.stations[_id]?.state;nr.textContent=_st?.solved?`${_def?.title||_id} — STABILIZED`:`${$A?"TAP INTERACT":"E / CLICK"} — ${_def?.title||_id}`,nr.hidden=!1,_nmHit=!0}else if(_o.userData.nmExit){const _rem=Object.values(window._nmWing.stations).filter(x=>!x.state.solved).length;nr.textContent=_rem===0?`${$A?"TAP INTERACT":"E / CLICK"} — OPEN EXIT BULKHEAD`:`EXIT BULKHEAD LOCKED (${_rem} STATION${_rem>1?"S":""} REMAINING)`,nr.hidden=!1,_nmHit=!0}}const _ti=f("touch-interact");_ti&&(_ti.disabled=!_nmHit);if(window._nmWing.flickerLights){const _t=performance.now()*.001;for(const fl of window._nmWing.flickerLights){const wave=Math.sin(_t*fl.spd+fl.ph)*Math.sin(_t*fl.spd*2.7);fl.light.intensity=wave>.84?fl.base*.38:fl.base}}if(window._nmWing.dustPts){window._nmWing.dustPts.position.y=Math.sin(performance.now()*.0006)*.09}}(Tt===XA||Tt===HA)&&(nr.textContent="",nr.hidden=!0),Tt===3&&eA?.kind==="observation-exit"&&(nr.textContent=LA.model.solved?LA.model.doorOpen?"EXIT OPEN — WALK THROUGH":$A?"TAP INTERACT TO OPEN EXIT":"E / LEFT CLICK — OPEN EXIT":"EXIT LOCKED — RESTORE THE ARCHIVE",nr.hidden=!1);if(nr.hidden&&ra&&PA()){const held=getLocalHeldItem(),pt=held?findPassTargetTeammate():null;if(held&&pt){nr.textContent=pt.held?`PRESS G — SWAP ${held.label.toUpperCase()} WITH ${pt.name.toUpperCase()}`:`PRESS G — PASS ${held.label.toUpperCase()} TO ${pt.name.toUpperCase()}`,nr.hidden=!1}}}function Be(p){if(!um)return;const t=Ci?xt.openingTime():(p-Kq)/1e3,A=Ne(t);hr.style.opacity=String(A.veil),gt.position.set(...A.position),ea=A.pitch,la=A.yaw,f("opening-caption").textContent=A.caption,A.done&&(Ir=Mp,ct="playing",La(),hr.style.opacity=0,f("opening-caption").textContent="",mp(Nq),jA())}function ve(p){const t=(ip.has("KeyW")||ip.has("ArrowUp")?1:0)-(ip.has("KeyS")||ip.has("ArrowDown")?1:0),A=(ip.has("KeyD")||ip.has("ArrowRight")?1:0)-(ip.has("KeyA")||ip.has("ArrowLeft")?1:0),a=new Ut(A+(xl?.axis.x||0),-t+(xl?.axis.y||0));a.length()>1&&a.normalize();const _spr=Tt!==Ga&&(ip.has("ShiftLeft")||ip.has("ShiftRight")||(xl&&Math.hypot(xl.axis.x,xl.axis.y)>.88));const l=(Tt===Ga?1.22:Tt===2?1.75:Tt===XA||Tt===HA?1.95*iA.coffeePlay.model.multiplier:Tt===NM_WING?2.05:1.55)*(_spr?1.52:1);a.multiplyScalar(l),(Tt===XA||Tt===HA)&&l===1.575&&qp.length()>l&&qp.setLength(l),qp.lerp(a,1-Math.exp(-p*13));const r=(qp.x*Math.cos(la)+qp.y*Math.sin(la))*p,q=(-qp.x*Math.sin(la)+qp.y*Math.cos(la))*p,i=Qi(!0),W=Tt===2?Gd(gt.position,r,q,AA.boxes,AA.terminal.stack.boxes,i.bounds,zl,p):Tt===XA||Tt===HA?nR(gt.position,r,q,i.boxes,i.bounds,iA.puzzle.stairDoorLocked):iq(gt.position,r,q,i.boxes,i.bounds),V=Math.hypot(W.x-gt.position.x,W.z-gt.position.z);ca.distance+=V,Tt===2&&(zl={feet:W.feet,fallSpeed:W.fallSpeed}),gt.position.set(W.x,Tt===Ga?Wq:Tt===XA||Tt===HA?pA.damp(gt.position.y,iA.basement.floorAt(W.x,W.z)+1.65,14,p):Tt===2?pA.damp(gt.position.y,1.65+W.feet,14,p):1.65,W.z),Tt!==2||W.grounded?uq+=V:uq=0,uq>.62&&(Tt===Ga?dq.step(gt.position):Tt===HA?iA.basement.sound.step(gt.position,hR(W.x,W.z),W.z<uA.maxZ):xt.footstep(Tt>=3||Tt===2&&W.feet<.1?"storage":"bedroom"),uq=0)}function nS(p){requestAnimationFrame(nS);const t=Math.max(0,(p-kr)/1e3),A=Math.min(t,.05);if(kr=p,ct==="loading"||ct==="loading-error")return;if(ct==="menu"){Ua.render(p);return}Ir!==null&&kp===null&&!document.hidden&&(ct==="playing"&&!pa||ct==="inspecting"||ct==="computer"||ct==="key-found")&&(ga+=t,ca.roomTime[Tt]=(ca.roomTime[Tt]||0)+t);{const sh=f("speedrun-hud");if(sh){const show=!!Ea.speedTimer&&ia!=="demo"&&Ir!==null&&ct!=="menu"&&ct!=="ending";sh.hidden=!show;if(show){f("speedrun-time").textContent=Jp(ga);const pb=getMyBestTime(ra),sp=f("speedrun-pace");if(sp&&pb){const diff=Math.round(ga)-pb;sp.textContent=(diff<=0?"-":"+")+Jp(Math.abs(diff)),sp.className=diff<=0?"ahead":"behind"}else if(sp){sp.textContent="",sp.className=""}const sr=f("speedrun-room");if(sr){const rMap={1:["R1",ca.roomTime[1]||0],2:["R2",ca.roomTime[2]||0],4:["R3",(ca.roomTime[4]||0)+(ca.roomTime[5]||0)],5:["R3",(ca.roomTime[4]||0)+(ca.roomTime[5]||0)],6:["B1",ca.roomTime[6]||0]};const cur=rMap[Tt]||["R1",0];sr.textContent=`${cur[0]} ${Jp(cur[1])}`}}}}if(ia==="nightmare"&&ct!=="menu"){const flk=Math.sin(p*.017)*Math.sin(p*.043);const dip=flk>.91?(0.52+Math.sin(p*.19)*.12):0.78;ft.toneMappingExposure=dip}else if(ct!=="menu"&&ft.toneMappingExposure!==1.2){ft.toneMappingExposure=1.2}const a=!document.hidden&&(ct==="opening"||ct==="playing"&&!pa||ct==="inspecting"||ct==="computer"||ct==="ending"||ct==="key-found");if(a&&(Mp+=A),Fl.update(t,ct==="playing"&&!pa&&!wp&&!document.hidden),ct==="menu"&&(gt.position.set(1.3,1.6,1.25),la=.85+Math.sin(p*8e-5)*.035,ea=-.04),ct==="opening"&&Be(p),PA()&&ve(A),Ye(A,t),ne(t),gt.rotation.set(ea,la,0),gt.updateMatrixWorld(),ra&&ct!=="menu"){p-lS>50&&(lS=p,_A.sendState({name:cp||"GUEST",coat:_A.localCoat,acc:_A.localAcc,eye:_A.localEye,neck:_A.localNeck,modelUrl:_A.isPublic?"":(Ea.modelUrl||""),modelRot:_A.isPublic?0:(Number(Ea.modelRot)||0),deviceId:typeof getDeviceId=="function"?getDeviceId():"",ipHash:window._akumuIpHash||"",prog:{dr:sA?.state?.drawer||"",bar:sA?.state?.barricade||"",key:sA?.state?.key||"",door:sA?.state?.door||"",r2p:AA?.terminal?.puzzle?.powered?1:0,r2s1:AA?.terminal?.puzzle?.completed?1:0,r2s2:AA?.terminal?.puzzle?.stageTwoCompleted?1:0,vent:AA?.vent?.isOpen?1:0,nm:window._nmWing?Object.keys(window._nmWing.stations).filter(k=>window._nmWing.stations[k].state.solved):[]},x:gt.position.x,y:gt.position.y-1.65,z:gt.position.z,yaw:la,pitch:ea,room:Tt,escaped:ct==="ending",phase:ct==="loading"||ct==="loading-error"?"loading":ct==="opening"?"opening":ct==="ending"?"ending":"playing",pose:Me(),held:mS(),emote:performance.now()<_localEmoteUntil?_localEmote:"",emoteSeq:_localEmoteSeq,emotePing:performance.now()<_localEmoteUntil?_localEmotePing:null,tx:walkieState.transmitting,stats:{puzzles:ca.puzzles||0,crates:ca.crates||0,distance:+(ca.distance||0).toFixed(1),interactions:ca.interactions||0,emotes:ca.emotes||0,pings:ca.pings||0}})),Je(p),updateWalkieProximity();for(const m of Pp.values()){if(m.isBot){try{typeof updateBotMovement=="function"&&updateBotMovement(m,p,A)}catch{}}const o=m.x,U=m.z,R=1-Math.exp(-A*10);m.x=pA.lerp(m.x,m.tx,R),m.y=pA.lerp(m.y,m.ty,R),m.z=pA.lerp(m.z,m.tz,R);let N=m.tyaw-m.yaw;for(;N>Math.PI;)N-=Math.PI*2;for(;N<-Math.PI;)N+=Math.PI*2;m.yaw+=N*R,m.pitch=pA.lerp(m.pitch,m.tpitch,R);const s=Math.hypot(m.x-o,m.z-U),Z=s>.0025,b=VS(Tt,m.room);m.lie=m.tlie>=m.lie?pA.lerp(m.lie,m.tlie,1-Math.exp(-A*8)):m.lie+(m.tlie-m.lie)*Math.min(1,A*5),m.lie>.999&&(m.x=m.tx,m.y=m.ty,m.z=m.tz,m.yaw=m.tyaw);const d=pA.smoothstep(m.lie,0,1),e=1-d;m.figure.root.visible=(ct==="opening"||ct==="playing"||ct==="inspecting"||ct==="computer"||ct==="key-found")&&b,m.figure.root.position.set(pA.lerp(m.x,m.bedX,d),pA.lerp(m.y,Xl.y,d),pA.lerp(m.z,Xl.z,d));let c=m.yaw%(Math.PI*2);c>Math.PI&&(c-=Math.PI*2),c<-Math.PI&&(c+=Math.PI*2),m.figure.root.rotation.set(-Math.PI/2*d,c*e,0),m.figure.updateStanding(A,Z&&d<.05,m.pitch,p,d,m.pose||"stand",m.held||""),animateCustomGlbAvatar(m.figure,A,Z&&d<.05,p,m.pose||"stand",p<(m._glbEmoteUntil||0)?m._glbEmote:""),Z&&d<.05&&(m.stepDist=(m.stepDist||0)+s,m.stepDist>.62&&(m.stepDist=0,km(m.figure.root.position,m.room===Tt,"step")))}}if(Tt===XA||Tt===HA){const m=iA.coffeePlay,o=ct==="playing"&&!pa&&!document.hidden;m.update(o?t:0,gt),iA.coffeeSound.update(o,m.model.brewing,m.model.signals)}PA()?ge():eA=null;const l=Tt===1&&Ir!==null&&!document.hidden&&!pa&&!wp&&["playing","inspecting","key-found"].includes(ct),r=(ct==="playing"||ct==="key-found")&&l;Yr.update(t,r&&Oe(),l,r&&Xe()),RA.wallClock.update(Yr.seconds),xt.setClockTicking(Yr.ticking&&l&&!xt.scareBusy,RA.wallClock.position),l&&ct!=="key-found"&&Yr.narratorPending&&xt.clockVoice()&&(Yr.markNarrated(),yl("clock")),Tt===1&&ct==="inspecting"&&Xa==="photo"&&!pa&&!document.hidden&&!hm&&Jr!==null&&ga-Jr>=5&&xt.photoVoice()&&(hm=!0),Tt===2&&!document.hidden&&!pa&&AA.strawHat.update(t)&&(ft.shadowMap.needsUpdate=!0),Tt===2&&yi&&ct==="inspecting"&&Xa==="envelope"&&AA.envelope.opened&&!pa&&!document.hidden&&xt.letterVoice()&&(yi=!1,nm=!0),Tt===2&&!Em&&hq!==null&&p/1e3-hq>=2&&!document.hidden&&!pa&&!wp&&["playing","inspecting","computer"].includes(ct)&&xt.startPCStartup()&&(Em=!0);const q=AA.terminal.puzzle.assistance;q.update()&&zi.refreshAssistance(),Tt===2&&!document.hidden&&!pa&&!wp&&["playing","inspecting","computer"].includes(ct)&&q.pending&&xt.assistanceVoice()&&q.markAnnounced();const i=RA.targets.find(m=>m.kind==="drawer");if(Tt===1&&Math.abs(Eq-(i.open?.32:0))>.001&&(ft.shadowMap.needsUpdate=!0),Eq=pA.damp(Eq,i.open?.32:0,7,a&&Tt===1?A:0),i.drawer.position.z=Eq,sA.update(A,Mp,a,ct==="inspecting"&&Xa==="lock",Tt===1)&&(ft.shadowMap.needsUpdate=!0),Tt===2&&PA()&&AA.terminal.updateCarried(gt,Qi().boxes,Jl)&&(ft.shadowMap.needsUpdate=!0),f("box-notice").hidden=!PA()||p>=HV,Ie(a?t:0),Tt===3){LA.update(a&&ct!=="ending"?t:0,a&&ct!=="ending"?A:0,gt,!xt.recognitionSilenced&&(!xt.doorVoice||xt.ctx?.currentTime>=xt.doorVoice.cooldownUntil)),(LA.model.held!==null||LA.model.tapes.some(m=>m.falling)||Math.abs(LA.exit.rotation.y-(LA.model.doorOpen?-1.4:0))>.002)&&(ft.shadowMap.needsUpdate=!0),LA.sound.update(LA.model,a&&ct!=="ending");for(const m of LA.model.signals.splice(0))LA.sound.signal(m,LA.model);LA.model.exit(gt.position)&&Hi(!1)}const W=em.sample(ga),V=XV.sample(Mp)*W;RA.ambient.intensity=.35*(.08+.92*W),RA.moonlight.intensity=19*(.28+.72*W),RA.lamp.intensity=27*V,RA.spill.intensity=1.6*V,RA.bounce.intensity=.8*V,RA.bulbMaterial.emissiveIntensity=1.35*V,RA.dust.rotation.y=Math.sin(p*4e-5)*.025,a&&Ll.active&&(Ll.update(t),Ll.active||(Rm?.(),Rm=null,xt.finishSpiderScare(),fp(!1))),a&&xt.update(Mp,V,gt.position,la,ea,Tt===1&&PA(),Tt!==1?"storage":"bedroom"),Tt===2&&(AA.terminal.computer.getWorldPosition(Ym),Ym.y+=.34,xt.updatePCBeacon(!document.hidden&&!pa&&["playing","inspecting"].includes(ct)&&!!xt.pcStartupVoice?.ended,Ym)),xl?.update(PA(),(Tt===XA||Tt===HA)&&iA.coffeePlay.model.heldFull&&(!eA||eA.kind==="coffee-cup")?"DRINK":"INTERACT"),f("touch-drop").hidden=!$A||!PA()||!$V(),ct!=="opening"&&ct!=="ending"&&(f("opening-caption").textContent=Tt>=Ga?"":Tt===3?pa?"":LA.model.caption||(LA.model.events.live?"":xt.narratorCaption()):["playing","inspecting","computer"].includes(ct)&&!pa?xt.narratorCaption():""),f("pc-startup-caption").textContent=Tt===2&&!pa&&!document.hidden&&["playing","inspecting","computer"].includes(ct)?xt.pcStartupCaption():"";const S=Ir!==null&&["playing","inspecting","computer","key-found"].includes(ct);if(f("run-timer").hidden=!S,S&&(f("run-timer").textContent=Jp(ga)),ct==="ending"){const m=Gr?xt.escapeTime():(p-BV)/1e3,o=m-.75,U=Gr?Math.max(4.2,.75+xt.escapeVoice.duration+.3):4.2;hr.style.opacity=String(Te((m-1.95)/2.2)),f("ending-caption").textContent=Gr&&o>=0&&o<2.34?"(Narrator) One door down.":Gr&&o>=2.5&&o<5.05?"(Narrator) How many more until you remember?":"",ia==="demo"&&Tt===3&&(document.hidden||Tr.update(m,()=>xt.startDemoInvitation()),f("ending-caption").textContent=Tr.caption,f("play-full-version").hidden=!Tr.complete),f("escape-time").hidden=!(Tt===1||Tt>=XA)||m<U,f("escape-actions-bar")&&(f("escape-actions-bar").hidden=!(ia==="demo"||Tt>=XA)||m<U),f("escape-restart-run")&&(f("escape-restart-run").hidden=!(Tt>=XA)||m<U||ra||ia==="demo"),f("escape-time").innerHTML="Escaped in "+Jp(kp)+(ia!=="demo"&&lastEscapePB&&lastEscapePB.improved?(lastEscapePB.isNewRecord?`<span class="escape-pb-badge">★ NEW #1 RECORD</span>`:lastEscapePB.deltaSec>0?`<span class="escape-pb-badge">★ NEW PB (-${Jp(lastEscapePB.deltaSec)})</span>`:`<span class="escape-pb-badge">★ PB SAVED</span>`):""),f("opening-caption").textContent=m>=U?"TO BE CONTINUED...":"";const R=f("ending-stats"),N=(ra||Tt===1||Tt>=XA)&&m>=U;if(R.hidden=!N,N){if(!vV){vV=!0,eq=!0,ca.scrollPos=0;let coopHtml="";if(ra){const roster=[{id:_A.id,name:cp||"GUEST",puzzles:ca.puzzles||0,crates:ca.crates||0,distance:+(ca.distance||0).toFixed(1),interactions:ca.interactions||0,emotes:ca.emotes||0,pings:ca.pings||0}];for(const av of Pp.values()){const st=coopStats.get(av.id)||(av.isBot?{puzzles:1,crates:1,distance:+(ca.distance*.82).toFixed(1),interactions:Math.max(2,Math.round(ca.interactions*.5)),emotes:2,pings:1}:{puzzles:0,crates:0,distance:0,interactions:0,emotes:0,pings:0});roster.push({id:av.id,name:av.name||"GUEST",puzzles:st.puzzles||0,crates:st.crates||0,distance:st.distance||0,interactions:st.interactions||0,emotes:st.emotes||0,pings:st.pings||0})}const usedTitles=new Set,assignTitle=pl=>{if(ca.firstEscaper&&pl.name===ca.firstEscaper&&!usedTitles.has("THE PATHFINDER")){usedTitles.add("THE PATHFINDER");return"★ THE PATHFINDER"}if(pl.puzzles>=2&&!usedTitles.has("THE LOCKBREAKER")){usedTitles.add("THE LOCKBREAKER");return"★ THE LOCKBREAKER"}if(pl.crates>=2&&!usedTitles.has("THE HEAVY LIFTER")){usedTitles.add("THE HEAVY LIFTER");return"★ THE HEAVY LIFTER"}if((pl.pings>=2||pl.emotes>=3)&&!usedTitles.has("THE SIGNALMAN")){usedTitles.add("THE SIGNALMAN");return"★ THE SIGNALMAN"}if(pl.distance>=30&&!usedTitles.has("THE SCOUT")){usedTitles.add("THE SCOUT");return"★ THE SCOUT"}return"★ SURVIVOR"};coopHtml=`<div class="ending-stat-section">CO-OP SQUAD REPORT (${roster.length} PLAYERS)</div>`+roster.map(pl=>`<div class="ending-coop-card"><div class="ending-coop-header"><span class="ending-coop-name">${pl.name}${pl.id===_A.id?" (YOU)":""}</span><span class="ending-coop-title">${assignTitle(pl)}</span></div><div class="ending-coop-grid"><span>Puzzles Solved: <strong>${pl.puzzles}</strong></span><span>Crates Stacked: <strong>${pl.crates}</strong></span><span>Smart Pings: <strong>${pl.pings}</strong></span><span>Emotes Used: <strong>${pl.emotes}</strong></span><span>Interactions: <strong>${pl.interactions}</strong></span><span>Distance: <strong>${pl.distance} m</strong></span></div></div>`).join("")}const s=[["section","RUN SUMMARY"],["Total Time",Jp(kp)],["Best Time",(()=>{if(ji||xi)return Jp(kp);const Z="akumu_best_time_"+(ia||"normal");let b=kp,d=!1;try{const e=parseFloat(localStorage.getItem(Z));!Number.isFinite(e)||kp<e?(b=kp,d=!0,localStorage.setItem(Z,String(kp))):b=e}catch{}return d?Jp(b)+" ★ NEW RECORD":Jp(b)})()],...(ra&&ca.firstEscaper?[["First Through Exit",ca.firstEscaper]]:[]),["Total Clicks",String(ca.clicks)],["Total Interactions",String(ca.interactions)],["Distance Walked",`${ca.distance.toFixed(1)} m`],["section","ROOM SPLITS"],...(()=>{const SPLIT_KEY="akumu_best_splits_v1";let best={};try{best=JSON.parse(localStorage.getItem(SPLIT_KEY)||"{}")||{}}catch{}const rooms=[["r1","Room 01 — The Bedroom",ca.roomTime[1]||0],["r2","Room 02 — Storage",ca.roomTime[2]||0],["r3","Room 03 — Laundry",(ca.roomTime[4]||0)+(ca.roomTime[5]||0)],["r4","The Basement",ca.roomTime[6]||0]];let changed=!1;const rows=rooms.map(([rk,lbl,sec])=>{const sInt=Math.round(sec);if(ia==="demo"||sInt<1)return[lbl,Jp(sec)];const prev=best[rk];if(!Number.isFinite(prev)||sInt<prev){const diff=Number.isFinite(prev)?prev-sInt:0;best[rk]=sInt,changed=!0;return[lbl,`<span class="gold-split">${Jp(sec)}</span><span class="split-delta gold">★ GOLD${diff>0?" (-"+Jp(diff)+")":""}</span>`]}const diff=sInt-prev;return[lbl,`${Jp(sec)}<span class="split-delta slow">${diff===0?"±0:00":"+"+Jp(diff)}</span>`]});if(changed)try{localStorage.setItem(SPLIT_KEY,JSON.stringify(best))}catch{}return rows})(),["section",`ACHIEVEMENTS (${ol.size} / ${Qr.length})`],...Qr.map(Z=>[Z.title,ol.has(Z.id)?"★ UNLOCKED":"◇ LOCKED"])];f("ending-stats-inner").innerHTML=coopHtml+s.map(([Z,b])=>Z==="section"?`<div class="ending-stat-section">${b}</div>`:`<div class="ending-stat-row"><span>${Z}</span><span>${b}</span></div>`).join(""),R.scrollTop=0}if(eq){const s=Math.max(0,R.scrollHeight-R.clientHeight);s>0&&(ca.scrollPos=((ca.scrollPos||0)+22*t)%(s+45),R.scrollTop=Math.min(s,ca.scrollPos))}}}if(ct==="key-found"){const m=ga-wV;Lp.rotation.y=-.22+Math.sin(m*1.3)*.18,ft.render(fA,gt);const o=ft.autoClear;ft.autoClear=!1,ft.clearDepth(),ft.render(Hp,Wp),ft.autoClear=o,m>=2.3&&Iq()}else ct==="inspecting"?(sA.updateInspection(BA,A),Xa==="lock"&&sA.state.drawer!=="locked"&&(Ml.querySelector(".inspect-heading>p:last-child").textContent="The latch is open. Close this view, then pull the drawer."),ft.setClearColor(659471,1),Wp.position.z=pA.damp(Wp.position.z,Np,10,A),ft.render(Hp,Wp)):(Tt===3&&ct!=="ending"&&LA.renderLive(ft,fA,p/1e3),ft.render(fA,gt));Ll.render(ft,gt.aspect)}if(window.addEventListener("resize",()=>{La(),gt.aspect=Wp.aspect=innerWidth/innerHeight,gt.updateProjectionMatrix(),Wp.updateProjectionMatrix(),ft.setSize(innerWidth,innerHeight),Fl.resize()}),qa.addEventListener("webglcontextlost",p=>{p.preventDefault(),La(),f("error").hidden=!1,f("error").textContent="The graphics connection was interrupted. Reload the page to return to AKUMU."}),xl=te({enabled:()=>$A,canvas:qa,getState:()=>ct,canMove:PA,onLook(p,t){la-=p*.003,ea=pA.clamp(ea-t*.003,-1.4,1.4)},onRotate(p,t){BA&&Xa!=="lock"&&(BA.rotation.y+=p*.009,BA.rotation.x+=t*.009)},onZoom(p){ct==="inspecting"&&(Np=pA.clamp(Np*p,.36,1.05))},onTap:aS,onInteract:Yq,onPause:()=>mp(!0)}),$A&&(f("pause").querySelector("p:not(.eyebrow)").textContent="Tap to return to the room.",f("pause").querySelector("small").textContent="Left stick to move · Swipe to look · Tap to interact",f("close-inspect").textContent="CLOSE"),jA(),["normal","nightmare"].includes(new URLSearchParams(location.search).get("akumuStart"))){const modeParam=new URLSearchParams(location.search).get("akumuStart");const p=new URL(location.href);p.searchParams.delete("akumuStart");try{history.replaceState(null,"",p.href)}catch{}ia=modeParam==="nightmare"?"nightmare":"normal",ra=!1;let savedName="";try{savedName=localStorage.getItem("akumu_last_name_v1")||""}catch{}if(savedName&&Rd(savedName).ok){f("player-name").value=savedName,Ol(!1),setTimeout(()=>{try{Fm()}catch{}},80)}else Ol(!1)}new URLSearchParams(location.search).has("debug")&&(bm(),window.__AKUMU__={get laundryContinuation(){return iA},laundryJourney:bp,basementJourney:$a,get reception(){return Ua},get startupReady(){return _V},surfaceBuildStats:tm,graphicsQuality:Fl,demoInvitation:Tr,get gameMode(){return ia},get observation(){return LA},beginRoomTwoPassage:Km,get storageEnteredAt(){return hq},get pcStartupPlayed(){return Em},get crateFeet(){return zl.feet},get currentRoom(){return Tt},get playerName(){return cp},storage:AA,progression:ep,getSpace:Qi,finishGame:Hi,mp:_A,remoteAvatars:Pp,applyRemoteState:sS,setMultiplayerTest(p){ra=p,jA()},triggerLocalEmote:Mm,openEmoteWheel:Jm,closeEmoteWheel:zp,setEmoteWheelHover:xr,spawnPingMarker:cm,walkieState,updateWalkieUI,buildGameSnapshot,applyGameSnapshot,syncTeamRoom,coopStats,startGame(){Di()},get state(){return ct},get elapsed(){return Mp},get paused(){return pa},get busy(){return wp},touchMode:$A,touchInput:xl,get dragLook(){return cr},get letterVoicePlayed(){return nm},get letterVoicePending(){return yi},get photoVoicePlayed(){return hm},get photoInspectSeconds(){return Jr===null?0:Math.max(0,ga-Jr)},clockAttention:Yr,blackout:em,get runSeconds(){return ga},spiderScare:Ll,camera:gt,room:RA,puzzle:sA,renderer:ft,faults:XV,audio:xt,get openingTime(){return um?Ci?xt.openingTime():(performance.now()-Kq)/1e3:0},get openingUsesAudio(){return Ci},get keyFoundModel(){return Lp},get focused(){return eA},get inspected(){return BA},get inspectionKind(){return Xa},get inspectDistance(){return Np},setView(p,t,A=0,a=0){Tt===2&&(zl={feet:0,fallSpeed:0}),gt.position.set(p,Tt===Ga?Wq:Tt===XA||Tt===HA?iA.basement.floorAt(p,t)+1.65:1.65,t),la=A,ea=a,gt.rotation.set(ea,la,0),gt.rotation.order="YXZ",gt.updateMatrixWorld()},interact:Yq,exitInspection:Gm,keys:ip,wheelScreen(p){const t=BA?.getObjectByName("wheel-"+p);if(!t)return null;t.updateWorldMatrix(!0,!1);const A=t.getWorldPosition(new x).add(new x(0,0,.04)).project(Wp);return{x:(A.x+1)*innerWidth/2,y:(1-A.y)*innerHeight/2}}}),requestAnimationFrame(nS)})();
 </script></body></html>
