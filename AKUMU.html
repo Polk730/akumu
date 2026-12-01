@@ -5938,102 +5938,271 @@ window._nmApplyRemotePuzzle=(id,state,solved,who)=>{
   if(rem===0&&w.exitLedMat){w.exitLedMat.color.setHex(5759131),w.exitLedMat.emissive.setHex(3842123)}
  }
 };
+function _nmMakeTex(w,h,draw){
+ const cv=document.createElement("canvas");cv.width=w,cv.height=h;
+ draw(cv.getContext("2d"),w,h);
+ const tx=new DA(cv);tx.colorSpace=bA;return tx;
+}
+function _nmPlaqueMat(lines,bg="#1a1712",fg="#e5dac0",accent="#c8a665"){
+ const tx=_nmMakeTex(512,256,(c,w,h)=>{
+  c.fillStyle=bg,c.fillRect(0,0,w,h);
+  c.strokeStyle=accent,c.lineWidth=6,c.strokeRect(12,12,w-24,h-24);
+  c.strokeStyle="rgba(200,166,101,.35)",c.lineWidth=2,c.strokeRect(22,22,w-44,h-44);
+  c.fillStyle=fg,c.textAlign="center",c.textBaseline="middle";
+  lines.forEach((ln,i)=>{
+   c.font=i===0?"700 28px Georgia,serif":"600 18px Courier New,monospace";
+   c.fillStyle=i===0?accent:fg;
+   c.fillText(ln,w/2,58+i*42,w-64);
+  });
+ });
+ return new Lt({map:tx,roughness:.65,metalness:.25});
+}
 function buildNightmareWing(){
  if(window._nmWing)return window._nmWing;
  let seed=1986;const src=ra&&_A?.code?_A.code:String(Zm||"1986");
  for(const ch of src)seed=(seed*31+ch.charCodeAt(0))|0;
  const rng=ua(seed^0x4E4D5747);
- const roomCount=4+Math.floor(rng()*3);
+ const roomCount=4+Math.floor(rng()*3); // 4 to 6 twisting rooms
  const grp=new Qt;grp.visible=!1;fA.add(grp);
- const wallMat=new Lt({color:5196864,roughness:.88});
- const wainMat=new Lt({color:2958628,roughness:.72});
- const trimMat=new Lt({color:4535338,roughness:.58});
- const floorMat=new Lt({color:2628128,roughness:.92});
- const carpetMat=new Lt({color:4925740,roughness:.96});
- const ceilMat=new Lt({color:2434338,roughness:.92});
- const propMat=new Lt({color:3879470,roughness:.68,metalness:.25});
- const metalMat=new Lt({color:7895160,roughness:.42,metalness:.72});
- const lampGlassMat=new Lt({color:16445648,emissive:16113340,emissiveIntensity:1.1,roughness:.3});
- const hemi=new Dp(13420480,3290416,.72);grp.add(hemi);
- const roomW=5.6,roomL=5.4,roomH=3.15,zStart=40;
- const stations={},targets=[],boxes=[];
+
+ // Authentic AKUMU PBR materials using Za() + procedural 1986 wallpaper & carpet
+ const wpTex=_nmMakeTex(512,512,(c,w,h)=>{
+  c.fillStyle="#8a8268",c.fillRect(0,0,w,h);
+  for(let i=0;i<9000;i++){c.fillStyle=`rgba(36,32,22,${rng()*.07})`,c.fillRect(rng()*w,rng()*h,1,1)}
+  for(let x=24;x<w;x+=64){
+   c.strokeStyle="#5c563f66",c.lineWidth=1,c.beginPath(),c.moveTo(x,0),c.lineTo(x,h),c.stroke();
+   for(let y=28;y<h;y+=64){c.beginPath(),c.ellipse(x,y,6,14,0,0,Math.PI*2),c.stroke()}
+  }
+  for(let i=0;i<10;i++){
+   const px=rng()*w,py=rng()*h,g=c.createRadialGradient(px,py,0,px,py,35+rng()*70);
+   g.addColorStop(0,"#3c362444"),g.addColorStop(1,"#3c362400"),c.fillStyle=g,c.fillRect(0,0,w,h);
+  }
+ });
+ wpTex.wrapS=wpTex.wrapT=1e3,wpTex.repeat.set(2,1.2);
+ const wallMat=new Lt({map:wpTex,bumpMap:wpTex,bumpScale:.008,roughness:.92});
+ const woodT=Za("wood"),plasterT=Za("plaster"),metalT=Za("metal"),clothT=Za("cloth");
+ const wainMat=new Lt({color:3547428,map:woodT.color,normalMap:woodT.normal,normalScale:new Ut(.18,.18),roughnessMap:woodT.roughness,roughness:.76});
+ const trimMat=new Lt({color:5586234,map:woodT.color,normalMap:woodT.normal,normalScale:new Ut(.16,.16),roughnessMap:woodT.roughness,roughness:.6});
+ const floorMat=new Lt({color:2956828,map:woodT.color,normalMap:woodT.normal,normalScale:new Ut(.14,.14),roughnessMap:woodT.roughness,roughness:.84});
+ const ceilMat=new Lt({color:8157294,map:plasterT.color,normalMap:plasterT.normal,normalScale:new Ut(.14,.14),roughnessMap:plasterT.roughness,roughness:.95});
+ const metalMat=new Lt({color:7697781,map:metalT.color,normalMap:metalT.normal,normalScale:new Ut(.2,.2),roughnessMap:metalT.roughness,roughness:.44,metalness:.72});
+ const propMat=new Lt({color:4206894,map:woodT.color,normalMap:woodT.normal,normalScale:new Ut(.16,.16),roughness:.66,metalness:.18});
+ const carpTex=_nmMakeTex(512,512,(c,w,h)=>{
+  c.fillStyle="#4c2328",c.fillRect(0,0,w,h);
+  for(let i=0;i<14000;i++){c.fillStyle=rng()>.5?"#9c6c4a1d":"#12161426",c.fillRect(rng()*w,rng()*h,2,1)}
+  c.strokeStyle="#a6845c55",c.lineWidth=3;
+  for(let y=64;y<h;y+=128)for(let x=64;x<w;x+=128){c.save(),c.translate(x,y),c.rotate(Math.PI/4),c.strokeRect(-26,-26,52,52),c.restore()}
+ });
+ carpTex.wrapS=carpTex.wrapT=1e3,carpTex.repeat.set(2,2);
+ const carpetMat=new Lt({map:carpTex,normalMap:clothT.normal,normalScale:new Ut(.14,.14),roughness:.98});
+ const lampGlassMat=new Lt({color:16445648,emissive:16113340,emissiveIntensity:1.15,roughness:.3});
+ const hemi=new Dp(13683640,3421748,.74);grp.add(hemi);
+
+ // Generate a twisting L-turn / zig-zag grid path of 4-6 rooms (cell size 5.6m)
+ const CELL=5.6,H=3.15,Z0=40;
+ const cells=[{gx:0,gz:0}];
+ const occupied=new Set(["0,0"]);
+ let turned=!1;
+ for(let r=1;r<roomCount;r++){
+  const prev=cells[r-1];
+  const dirs=[[0,1],[1,0],[-1,0]];
+  // Encourage at least one 90-degree turn so it's never just a flat tube
+  const candidates=dirs.map(([dx,dz])=>({gx:prev.gx+dx,gz:prev.gz+dz,dx,dz})).filter(c=>!occupied.has(c.gx+","+c.gz)&&Math.abs(c.gx)<=2);
+  let pick=null;
+  if(!turned&&r>=2){
+   const sideC=candidates.filter(c=>c.dx!==0);
+   if(sideC.length)pick=sideC[Math.floor(rng()*sideC.length)],turned=!0;
+  }
+  if(!pick)pick=candidates[Math.floor(rng()*candidates.length)]||{gx:prev.gx,gz:prev.gz+1};
+  if(pick.gx!==prev.gx)turned=!0;
+  occupied.add(pick.gx+","+pick.gz);
+  cells.push({gx:pick.gx,gz:pick.gz});
+ }
+ const cellPos=c=>({x:c.gx*CELL,z:Z0+c.gz*CELL});
+ const cellMap=new Map;cells.forEach((c,i)=>cellMap.set(c.gx+","+c.gz,i));
+
+ // Helper: build a single flush inward-facing wall (zero back-side overlap, 1mm Y offset on X-facing walls)
+ const buildSolidWall=(cx,cz,side)=>{
+  // side: "N"(-Z), "S"(+Z), "W"(-X), "E"(+X)
+  const isX=side==="W"||side==="E",sgn=(side==="E"||side==="S")?1:-1;
+  const wx=isX?cx+sgn*(CELL/2):cx,wz=isX?cz:cz+sgn*(CELL/2);
+  const wLen=CELL-.14;
+  const wall=new St(new SA(isX?.14:wLen,H,isX?wLen:.14),wallMat);
+  wall.position.set(wx,H/2,wz),wall.receiveShadow=!0,grp.add(wall);
+  // Inward-facing wainscoting, chair rail, baseboard (offset strictly inward, no Z-fighting!)
+  const inOff=-sgn*.075,yOff=isX?.001:0;
+  const wn=new St(new SA(isX?.03:wLen,1.02,isX?wLen:.03),wainMat);
+  wn.position.set(isX?wx+inOff:wx,.51+yOff,isX?wz:wz+inOff),grp.add(wn);
+  const cr=new St(new SA(isX?.05:wLen,.048,isX?wLen:.05),trimMat);
+  cr.position.set(isX?wx+inOff*1.1:wx,1.035+yOff,isX?wz:wz+inOff*1.1),grp.add(cr);
+  const bs=new St(new SA(isX?.055:wLen,.11,isX?wLen:.055),trimMat);
+  bs.position.set(isX?wx+inOff*1.1:wx,.055+yOff,isX?wz:wz+inOff*1.1),grp.add(bs);
+  // Wall collider
+  if(isX)boxes.push({minX:wx-.12,maxX:wx+.12,minZ:cz-CELL/2,maxZ:cz+CELL/2});
+  else boxes.push({minX:cx-CELL/2,maxX:cx+CELL/2,minZ:wz-.12,maxZ:wz+.12});
+ };
+ // Helper: build a flush doorway partition between cell A and cell B (owned once!)
+ const buildDoorPartition=(a,b,roomNum)=>{
+  const pA=cellPos(a),pB=cellPos(b);
+  const mx=(pA.x+pB.x)/2,mz=(pA.z+pB.z)/2;
+  const isX=a.gx!==b.gx; // partition lies along Z if moving in X
+  const stub=(CELL-1.9)/2; // 1.85m each side, 1.9m open arch
+  for(const s of[-1,1]){
+   const off=s*(.95+stub/2);
+   const pw=new St(new SA(isX?.16:stub,H,isX?stub:.16),wallMat);
+   pw.position.set(isX?mx:mx+off,H/2,isX?mz+off:mz),grp.add(pw);
+   const jam=new St(new SA(isX?.22:.09,2.44,isX?.09:.22),trimMat);
+   jam.position.set(isX?mx:mx+s*.95,1.22,isX?mz+s*.95:mz),grp.add(jam);
+   if(isX)boxes.push({minX:mx-.14,maxX:mx+.14,minZ:mz+off-stub/2,maxZ:mz+off+stub/2});
+   else boxes.push({minX:mx+off-stub/2,maxX:mx+off+stub/2,minZ:mz-.14,maxZ:mz+.14});
+  }
+  const hdr=new St(new SA(isX?.16:1.9,H-2.44,isX?1.9:.16),wallMat);
+  hdr.position.set(mx,2.44+(H-2.44)/2,mz),grp.add(hdr);
+  const lintel=new St(new SA(isX?.22:2.02,.09,isX?2.02:.22),trimMat);
+  lintel.position.set(mx,2.44,mz),grp.add(lintel);
+  // Brass room number plaque above archway
+  const pMat=_nmPlaqueMat([`ROOM 20${roomNum}`],"#201b14","#f0e4c8","#d2b068");
+  const plq=new St(new SA(isX?.02:.52,.2,isX?.52:.02),pMat);
+  const faceSgn=isX?(b.gx>a.gx?-1:1):(b.gz>a.gz?-1:1);
+  plq.position.set(isX?mx+faceSgn*.12:mx,2.68,isX?mz:mz+faceSgn*.12),grp.add(plq);
+ };
+
+ const stations={},targets=[],boxes=[],statusBulbs=[];
  const allIds=Object.keys(window.AKUMU_PUZZLES);
  for(let i=allIds.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[allIds[i],allIds[j]]=[allIds[j],allIds[i]]}
  const activeIds=allIds.slice(0,Math.min(5,roomCount));
- const addProp=(pid,px,cz,side)=>{
+ const plaqueCopy={
+  pbx_switchboard:["PBX SHIFT SLIP","PATCH TRUNK TO EXT 404","AVOID SHORTED JACKS"],
+  microfiche_reader:["ARCHIVE READER LOG","ALIGN 3 RED STAMPS","SHARPEN FOCUS RING"],
+  reel_to_reel:["TAPE LOGGER 1986","THREAD / FWD / 7.5 IPS","TUNE PITCH TO 0 dB"],
+  boiler_manifold:["BOILER PSI CHART","MAIN 45 / EAST 60 / CORE 30","DO NOT EXCEED 90 PSI"],
+  darkroom_enlarger:["DARKROOM TIMING","EXPOSE 6 SECONDS","DEV -> STOP -> FIX"]
+ };
+
+ const addProp=(pid,px,cz,faceX)=>{
   const g=new Qt;g.position.set(px,.95,cz);grp.add(g);
   if(pid==="pbx_switchboard"){
-   const p=new St(new SA(.42,.56,.96),propMat);p.position.set(side*.1,.28,0),p.rotation.z=side*.24,g.add(p);
+   const p=new St(new SA(.42,.56,.96),propMat);p.position.set(-faceX*.1,.28,0),p.rotation.z=-faceX*.22,g.add(p);
    const lm=new Lt({color:15772496,emissive:14502960,emissiveIntensity:.85});
-   for(let j=0;j<4;j++){const d=new St(new SA(.04,.04,.04),lm);d.position.set(side*-.06,.18+j*.1,(j-1.5)*.18),g.add(d)}
+   for(let j=0;j<4;j++){const d=new St(new SA(.04,.04,.04),lm);d.position.set(faceX*.08,.18+j*.1,(j-1.5)*.18),g.add(d)}
   }else if(pid==="microfiche_reader"){
    const hood=new St(new SA(.48,.46,.56),metalMat);hood.position.set(0,.24,0),g.add(hood);
-   const scr=new St(new SA(.04,.3,.4),new Lt({color:5759131,emissive:3256898,emissiveIntensity:1.0}));scr.position.set(-side*.24,.24,0),g.add(scr);
+   const scr=new St(new SA(.04,.3,.4),new Lt({color:5759131,emissive:3256898,emissiveIntensity:1.0}));scr.position.set(faceX*.24,.24,0),g.add(scr);
   }else if(pid==="reel_to_reel"){
    const deck=new St(new SA(.44,.32,.78),metalMat);deck.position.set(0,.16,0),g.add(deck);
-   for(const rz of[-.2,.2]){const rl=new St(new dA(.13,.13,.04,16),trimMat);rl.rotation.z=Math.PI/2,rl.position.set(-side*.23,.22,rz),g.add(rl)}
+   for(const rz of[-.2,.2]){const rl=new St(new dA(.13,.13,.04,16),trimMat);rl.rotation.z=Math.PI/2,rl.position.set(faceX*.23,.22,rz),g.add(rl)}
   }else if(pid==="boiler_manifold"){
-   const p1=new St(new dA(.06,.06,1.2,10),metalMat);p1.position.set(side*.18,.55,-.25),g.add(p1);
-   const p2=new St(new dA(.06,.06,1.2,10),metalMat);p2.position.set(side*.18,.55,.25),g.add(p2);
+   const p1=new St(new dA(.06,.06,1.25,10),metalMat);p1.position.set(-faceX*.18,.58,-.25),g.add(p1);
+   const p2=new St(new dA(.06,.06,1.25,10),metalMat);p2.position.set(-faceX*.18,.58,.25),g.add(p2);
    const vMat=new Lt({color:11157568,roughness:.45,metalness:.35});
-   for(const vz of[-.25,0,.25]){const wh=new St(new dA(.09,.09,.03,12),vMat);wh.rotation.z=Math.PI/2,wh.position.set(-side*.12,.22,vz),g.add(wh)}
+   for(const vz of[-.25,0,.25]){const wh=new St(new dA(.09,.09,.03,12),vMat);wh.rotation.z=Math.PI/2,wh.position.set(faceX*.12,.22,vz),g.add(wh)}
   }else if(pid==="darkroom_enlarger"){
-   const col=new St(new dA(.03,.03,.75,8),metalMat);col.position.set(side*.15,.38,-.35),g.add(col);
+   const col=new St(new dA(.03,.03,.75,8),metalMat);col.position.set(-faceX*.15,.38,-.35),g.add(col);
    const sl=new St(new Sa(.08,12,10),new Lt({color:13382451,emissive:11141120,emissiveIntensity:1.2}));sl.position.set(0,.68,-.35),g.add(sl);
    for(let t=0;t<3;t++){const tr=new St(new SA(.32,.06,.24),propMat);tr.position.set(0,.03,-.15+t*.28),g.add(tr)}
   }
  };
+
+ let minX=1e9,maxX=-1e9,minZ=1e9,maxZ=-1e9;
  for(let r=0;r<roomCount;r++){
-  const cz=zStart+r*roomL;
-  const fl=new St(new SA(roomW,.12,roomL),floorMat);fl.position.set(0,-.06,cz),fl.receiveShadow=!0,grp.add(fl);
-  const run=new St(new SA(1.9,.016,roomL),carpetMat);run.position.set(0,.008,cz),run.receiveShadow=!0,grp.add(run);
-  const cl=new St(new SA(roomW,.12,roomL),ceilMat);cl.position.set(0,roomH+.06,cz),grp.add(cl);
-  for(const sx of[-1,1]){
-   const wx=sx*(roomW/2);
-   const wl=new St(new SA(.14,roomH,roomL),wallMat);wl.position.set(wx,roomH/2,cz),grp.add(wl);
-   const wn=new St(new SA(.18,1.02,roomL),wainMat);wn.position.set(wx,.51,cz),grp.add(wn);
-   const cr=new St(new SA(.22,.05,roomL),trimMat);cr.position.set(wx,1.03,cz),grp.add(cr);
-   const bs=new St(new SA(.22,.11,roomL),trimMat);bs.position.set(wx,.055,cz),grp.add(bs);
-  }
-  // Doorway partition walls between rooms so each room feels distinct
+  const c=cells[r],{x:cx,z:cz}=cellPos(c);
+  minX=Math.min(minX,cx-CELL/2+.34);maxX=Math.max(maxX,cx+CELL/2-.34);
+  minZ=Math.min(minZ,cz-CELL/2+.34);maxZ=Math.max(maxZ,cz+CELL/2-.34);
+  // Floor, ceiling, woven carpet center, ceiling beams
+  const fl=new St(new SA(CELL,.12,CELL),floorMat);fl.position.set(cx,-.06,cz),fl.receiveShadow=!0,grp.add(fl);
+  const cp2=new St(new SA(2.4,.014,2.4),carpetMat);cp2.position.set(cx,.007,cz),cp2.receiveShadow=!0,grp.add(cp2);
+  const cl=new St(new SA(CELL,.12,CELL),ceilMat);cl.position.set(cx,H+.06,cz),grp.add(cl);
+  for(const bz of[-1.6,1.6]){const bm=new St(new SA(CELL-.16,.12,.14),trimMat);bm.position.set(cx,H-.06,cz+bz),grp.add(bm)}
+
+  // Build only non-connected outer walls (zero overlap!)
+  const hasN=cellMap.has(c.gx+","+(c.gz-1)),hasS=cellMap.has(c.gx+","+(c.gz+1));
+  const hasW=cellMap.has((c.gx-1)+","+c.gz),hasE=cellMap.has((c.gx+1)+","+c.gz);
+  if(!hasN)buildSolidWall(cx,cz,"N");
+  if(!hasS)buildSolidWall(cx,cz,"S");
+  if(!hasW)buildSolidWall(cx,cz,"W");
+  if(!hasE)buildSolidWall(cx,cz,"E");
+  if(r>0)buildDoorPartition(cells[r-1],c,r+1);
+
+  // Overhead frosted-glass fixture + warm PointLight
+  const fix=new St(new dA(.22,.26,.08,16),lampGlassMat);fix.position.set(cx,H-.04,cz),grp.add(fix);
+  const pt=new ya(r===roomCount-1?15776660:16113340,16.5,14.5,1.6);pt.position.set(cx,H-.28,cz),grp.add(pt);
+
+  // Ceiling conduit pipe linking room-to-room toward the Exit Bulkhead
   if(r>0){
-   const pz=cz-roomL/2;
-   for(const sx of[-1,1]){
-    const pw=new St(new SA(1.85,roomH,.16),wallMat);pw.position.set(sx*1.875,roomH/2,pz),grp.add(pw);
-    const jam=new St(new SA(.1,2.45,.22),trimMat);jam.position.set(sx*.95,1.225,pz),grp.add(jam);
-    boxes.push({minX:sx>0?.95:-roomW/2,maxX:sx>0?roomW/2:-.95,minZ:pz-.16,maxZ:pz+.16});
-   }
-   const hdr=new St(new SA(1.92,.72,.16),wallMat);hdr.position.set(0,2.79,pz),grp.add(hdr);
-   const topTrim=new St(new SA(2.0,.1,.22),trimMat);topTrim.position.set(0,2.44,pz),grp.add(topTrim);
+   const prevP=cellPos(cells[r-1]);
+   const dx=cx-prevP.x,dz=cz-prevP.z,len=Math.hypot(dx,dz);
+   const pipe=new St(new dA(.04,.04,len,8),metalMat);
+   pipe.position.set((cx+prevP.x)/2,H-.16,(cz+prevP.z)/2);
+   if(Math.abs(dx)>Math.abs(dz))pipe.rotation.z=Math.PI/2; else pipe.rotation.x=Math.PI/2;
+   grp.add(pipe);
   }
-  // Ceiling light fixture + brighter atmospheric warm light
-  const fix=new St(new dA(.22,.26,.08,16),lampGlassMat);fix.position.set(0,roomH-.04,cz),grp.add(fix);
-  const pt=new ya(r===roomCount-1?15776660:16113340,15.5,14,1.65);pt.position.set(0,roomH-.28,cz),grp.add(pt);
+
+  // Place puzzle station on a closed side wall (W or E preferred, else N/S)
   if(r<activeIds.length){
    const pid=activeIds[r],def=window.AKUMU_PUZZLES[pid];
-   const side=r%2===0?-1:1,px=side*1.92;
-   const desk=new St(new SA(.86,.95,1.38),propMat);desk.position.set(px,.475,cz),grp.add(desk);
-   const ledMat=new Lt({color:13382451,emissive:11141120,emissiveIntensity:1.0,roughness:.35});
-   const led=new St(new SA(.15,.15,.15),ledMat);led.position.set(px,1.06,cz+.56),grp.add(led);
-   addProp(pid,px,cz,side);
+   const side=!hasW?-1:!hasE?1:(r%2===0?-1:1);
+   const px=cx+side*(CELL/2-.56),faceX=-side;
+   const desk=new St(new SA(.84,.95,1.38),propMat);desk.position.set(px,.475,cz),desk.receiveShadow=!0,grp.add(desk);
+   const ledMat=new Lt({color:13382451,emissive:11141120,emissiveIntensity:1.05,roughness:.35});
+   const led=new St(new SA(.14,.14,.14),ledMat);led.position.set(px,1.06,cz+.56),grp.add(led);
+   // Vertical conduit rising from station into ceiling conduit
+   const vPipe=new St(new dA(.032,.032,H-.95,8),metalMat);vPipe.position.set(px+side*.34,(H+.95)/2,cz),grp.add(vPipe);
+   const glowCable=new St(new dA(.016,.016,H-.95,6),ledMat);glowCable.position.set(px+side*.28,(H+.95)/2,cz+.08),grp.add(glowCable);
+   // In-world 1986 maintenance instruction plaque mounted on wall right above desk
+   const cardMat=_nmPlaqueMat(plaqueCopy[pid]||[def.title,"STABILIZE STATION"]);
+   const card=new St(new SA(.02,.52,.98),cardMat);card.position.set(cx+side*(CELL/2-.09),1.82,cz),grp.add(card);
+   addProp(pid,px,cz,faceX);
    desk.userData.nmStationId=pid,led.userData.nmStationId=pid;
    targets.push(desk,led);
-   boxes.push({minX:px-.48,maxX:px+.48,minZ:cz-.74,maxZ:cz+.74});
+   boxes.push({minX:px-.46,maxX:px+.46,minZ:cz-.72,maxZ:cz+.72});
    stations[pid]={id:pid,state:def.init(rng),ledMat,pos:{x:px,z:cz}};
   }
  }
- const wFront=new St(new SA(roomW,roomH,.16),wallMat);wFront.position.set(0,roomH/2,zStart-roomL/2),grp.add(wFront);
- const zEnd=zStart+(roomCount-1)*roomL+roomL/2;
- const wBack=new St(new SA(roomW,roomH,.16),wallMat);wBack.position.set(0,roomH/2,zEnd),grp.add(wBack);
- const exitDoor=new St(new SA(1.65,2.45,.2),new Lt({color:2896944,roughness:.48,metalness:.68}));
- exitDoor.position.set(0,1.225,zEnd-.1),exitDoor.userData.nmExit=!0,grp.add(exitDoor);
- const exitFrame=new St(new SA(1.85,2.58,.14),trimMat);exitFrame.position.set(0,1.29,zEnd-.06),grp.add(exitFrame);
- const exitLedMat=new Lt({color:13382451,emissive:11141120,emissiveIntensity:1.1});
- const exitLed=new St(new SA(.42,.13,.09),exitLedMat);exitLed.position.set(0,2.62,zEnd-.12),grp.add(exitLed);
+
+ // Entrance 1986 brass sign in Room 0 (engraved environmental storytelling — no popup!)
+ const p0=cellPos(cells[0]);
+ const entrySignMat=_nmPlaqueMat(["WING B — AUXILIARY FLOOR","STABILIZE ALL STATIONS","FOLLOW OVERHEAD CONDUITS TO EXIT"]);
+ const entrySign=new St(new SA(1.3,.64,.03),entrySignMat);
+ entrySign.position.set(p0.x,1.72,p0.z-CELL/2+.1),grp.add(entrySign);
+
+ // Place Exit Bulkhead + Brass Status Panel on a closed wall of the LAST room
+ const lastC=cells[roomCount-1],pLast=cellPos(lastC);
+ const lastHasS=!cellMap.has(lastC.gx+","+(lastC.gz+1));
+ const lastHasE=!cellMap.has((lastC.gx+1)+","+lastC.gz);
+ const exitAxis=lastHasS?"S":lastHasE?"E":"W";
+ const exitDoorMat=new Lt({color:2896944,map:metalT.color,normalMap:metalT.normal,roughness:.48,metalness:.72});
+ const exitLedMat=new Lt({color:13382451,emissive:11141120,emissiveIntensity:1.15});
+ const exitDoor=new St(new SA(exitAxis==="S"?1.65:.2,2.45,exitAxis==="S"?.2:1.65),exitDoorMat);
+ const exitLed=new St(new SA(exitAxis==="S"?.46:.09,.13,exitAxis==="S"?.09:.46),exitLedMat);
+ if(exitAxis==="S"){
+  exitDoor.position.set(pLast.x,1.225,pLast.z+CELL/2-.12);
+  exitLed.position.set(pLast.x,2.62,pLast.z+CELL/2-.14);
+ }else{
+  const sx=exitAxis==="E"?1:-1;
+  exitDoor.position.set(pLast.x+sx*(CELL/2-.12),1.225,pLast.z);
+  exitLed.position.set(pLast.x+sx*(CELL/2-.14),2.62,pLast.z);
+ }
+ exitDoor.userData.nmExit=!0,grp.add(exitDoor,exitLed);
  targets.push(exitDoor);
+
+ // Physical Brass Exit Status Panel with one indicator bulb per station
+ const panelMat=_nmPlaqueMat(["BULKHEAD LOCK",`${activeIds.length} AUXILIARY SYSTEMS`]);
+ const panelMesh=new St(new SA(exitAxis==="S"?.78:.03,.42,exitAxis==="S"?.03:.78),panelMat);
+ if(exitAxis==="S")panelMesh.position.set(pLast.x+1.35,1.62,pLast.z+CELL/2-.1);
+ else{const sx=exitAxis==="E"?1:-1;panelMesh.position.set(pLast.x+sx*(CELL/2-.1),1.62,pLast.z+1.35)}
+ grp.add(panelMesh);
+ activeIds.forEach((pid,idx)=>{
+  const bMat=stations[pid].ledMat;
+  const bulb=new St(new Sa(.045,10,8),bMat);
+  const off=(idx-(activeIds.length-1)/2)*.14;
+  if(exitAxis==="S")bulb.position.set(pLast.x+1.35+off,1.3,pLast.z+CELL/2-.13);
+  else{const sx=exitAxis==="E"?1:-1;bulb.position.set(pLast.x+sx*(CELL/2-.13),1.3,pLast.z+1.35+off)}
+  grp.add(bulb);statusBulbs.push(bulb);
+ });
+
  window._nmWing={
   root:grp,stations,targets,exitLedMat,roomCount,
-  space:{root:grp,boxes,bounds:{minX:-roomW/2+.36,maxX:roomW/2-.36,minZ:zStart-roomL/2+.36,maxZ:zEnd-.45},bedroom:!1}
+  space:{root:grp,boxes,bounds:{minX,maxX,minZ,maxZ},bedroom:!1}
  };
  return window._nmWing;
 }
@@ -6042,11 +6211,10 @@ function enterNightmareWing(fromRemote=!1){
  const w=buildNightmareWing();
  w.root.visible=!0;
  Tt=NM_WING,eA=null;
- gt.position.set(0,1.65,38.4),la=Math.PI,ea=0;
- fA.fog.color.set(1448473),fA.fog.density=.017;
+ gt.position.set(0,1.65,38.3),la=Math.PI,ea=0;
+ fA.fog.color.set(1448473),fA.fog.density=.016;
  f("room-label").innerHTML=`<span>NM</span> NIGHTMARE WING (${w.roomCount} ROOMS)`;
  ft.shadowMap.needsUpdate=!0;
- nq(`NIGHTMARE WING (${w.roomCount} PROCEDURAL ROOMS) — Inspect each glowing red station (E / Click) and stabilize all ${Object.keys(w.stations).length} systems to unlock the Exit Bulkhead at the far end.`,9500);
  !fromRemote&&ra&&_A.sendAction("room_enter",{room:NM_WING,name:cp||"GUEST"});
 }
 const openCharCustom=()=>{kq(),f("custom-glb-url")&&(f("custom-glb-url").value=Ea.modelUrl||""),setGlbMsg(""),f("menu-settings-modal").hidden=!0,f("char-custom-modal").hidden=!1,ensureCharPreview()?.start(),f("char-custom-done")?.focus(),gl("wheel",0)};
