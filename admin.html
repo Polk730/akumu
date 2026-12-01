@@ -60,15 +60,38 @@ button.danger:hover{border-color:#ff7b7b;color:#fff;background:#3a1818}
       <div id="mqtt-status" class="status">CONNECTING...</div>
     </header>
 
-    <div class="tabs">
+    <div class="tabs" style="flex-wrap:wrap">
       <button id="tab-reports" class="active" type="button">PENDING REPORTS (0)</button>
       <button id="tab-appeals" type="button">APPEALS (0)</button>
       <button id="tab-bans" type="button">ACTIVE BANS (0)</button>
+      <button id="tab-lb" type="button">LEADERBOARD (0)</button>
     </div>
 
     <div id="reports-list" class="list"></div>
     <div id="appeals-list" class="list" hidden></div>
-    <div id="bans-list" class="list" hidden></div>
+    <div id="bans-wrap" hidden>
+      <form id="manual-ban-form" class="card" style="margin-bottom:16px">
+        <div class="card-head" style="margin-bottom:10px"><span class="target">MANUAL BAN</span><span class="meta">BAN WITHOUT REPORT</span></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px">
+          <input id="mb-name" type="text" placeholder="USERNAME" maxlength="32" style="width:100%;padding:8px 10px;background:#070908;border:1px solid #9a9e8b55;color:#f4eedb;font:12px Courier New,monospace" required>
+          <input id="mb-device" type="text" placeholder="DEVICE ID (OPTIONAL)" maxlength="64" style="width:100%;padding:8px 10px;background:#070908;border:1px solid #9a9e8b55;color:#f4eedb;font:12px Courier New,monospace">
+          <input id="mb-reason" type="text" placeholder="REASON (E.G. TROLLING)" maxlength="80" style="width:100%;padding:8px 10px;background:#070908;border:1px solid #9a9e8b55;color:#f4eedb;font:12px Courier New,monospace">
+        </div>
+        <div class="actions">
+          <select id="mb-dur">
+            <option value="3600000">1 HOUR</option>
+            <option value="86400000" selected>24 HOURS</option>
+            <option value="604800000">7 DAYS</option>
+            <option value="2592000000">30 DAYS</option>
+            <option value="0">PERMANENT</option>
+          </select>
+          <button type="submit" class="danger">ISSUE BAN</button>
+          <span id="mb-msg" class="status ok"></span>
+        </div>
+      </form>
+      <div id="bans-list" class="list"></div>
+    </div>
+    <div id="lb-list" class="list" hidden></div>
   </main>
 </div>
 
@@ -81,13 +104,21 @@ button.danger:hover{border-color:#ff7b7b;color:#fff;background:#3a1818}
   const REPORT_PREFIX = "akumu1986/reports/v1/";
   const BAN_PREFIX = "akumu1986/bans/v1/";
   const APPEAL_PREFIX = "akumu1986/appeals/v1/";
+  const LB_V3_PREFIX = "akumu1986/leaderboard/v3/";
+  const LB_V2_PREFIX = "akumu1986/leaderboard/v2/";
 
   const $ = id => document.getElementById(id);
   const reports = new Map();
   const appeals = new Map();
   const bans = new Map();
+  const lbEntries = new Map();
   let client = null;
   let activeTab = "reports";
+
+  function fmtTime(sec){
+    const s = Math.max(0, Math.round(Number(sec)||0));
+    return Math.floor(s/60) + ":" + String(s%60).padStart(2, "0");
+  }
 
   async function sha256Hex(str){
     const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
@@ -114,12 +145,15 @@ button.danger:hover{border-color:#ff7b7b;color:#fff;background:#3a1818}
     $("tab-reports").textContent = "PENDING REPORTS (" + reports.size + ")";
     $("tab-appeals").textContent = "APPEALS (" + appeals.size + ")";
     $("tab-bans").textContent = "ACTIVE BANS (" + bans.size + ")";
+    $("tab-lb").textContent = "LEADERBOARD (" + lbEntries.size + ")";
     $("tab-reports").classList.toggle("active", activeTab === "reports");
     $("tab-appeals").classList.toggle("active", activeTab === "appeals");
     $("tab-bans").classList.toggle("active", activeTab === "bans");
+    $("tab-lb").classList.toggle("active", activeTab === "lb");
     $("reports-list").hidden = activeTab !== "reports";
     $("appeals-list").hidden = activeTab !== "appeals";
-    $("bans-list").hidden = activeTab !== "bans";
+    $("bans-wrap").hidden = activeTab !== "bans";
+    $("lb-list").hidden = activeTab !== "lb";
 
     const rBox = $("reports-list");
     if(!reports.size){
@@ -251,6 +285,52 @@ button.danger:hover{border-color:#ff7b7b;color:#fff;background:#3a1818}
         });
       });
     }
+
+    const lBox = $("lb-list");
+    if(!lbEntries.size){
+      lBox.innerHTML = '<div class="empty">NO LEADERBOARD ENTRIES</div>';
+    } else {
+      const sorted = [...lbEntries.entries()].sort((a,b) => (a[1].timeSec||999999) - (b[1].timeSec||999999));
+      lBox.innerHTML = sorted.map(([topic, r]) => `
+        <div class="card" data-lbt="${esc(topic)}">
+          <div class="card-head">
+            <span class="target">${esc(r.names || "UNKNOWN")}</span>
+            <span class="meta" style="color:#9fd8a8;font-weight:700">${esc(fmtTime(r.timeSec))} · ${r.isCoop ? "CO-OP" : "SOLO"} · ${esc(String(r.mode||"NORMAL").toUpperCase())}</span>
+          </div>
+          <div class="meta">KEY: ${esc(topic.split("/").pop())} · DATE: ${esc(r.date || "")}</div>
+          <div class="actions">
+            <button type="button" class="act-del-lb">DELETE ENTRY</button>
+            <button type="button" class="danger act-ban-lb">BAN 7D &amp; WIPE</button>
+          </div>
+        </div>
+      `).join("");
+      lBox.querySelectorAll(".card").forEach(card => {
+        const lbt = card.dataset.lbt;
+        const r = lbEntries.get(lbt);
+        card.querySelector(".act-del-lb").addEventListener("click", () => {
+          client.publish(lbt, "", { retain: true, qos: 1 });
+          lbEntries.delete(lbt);
+          render();
+        });
+        card.querySelector(".act-ban-lb").addEventListener("click", () => {
+          const banId = "b_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
+          const rawDev = String(r.deviceId || "").replace(/_(solo|coop)$/i, "");
+          const payload = {
+            name: String(r.names || "UNKNOWN").split("&")[0].trim(),
+            deviceId: rawDev,
+            ipHash: "",
+            reason: "Leaderboard Violation",
+            bannedAt: Date.now(),
+            expiresAt: Date.now() + 7 * 86400000
+          };
+          client.publish(BAN_PREFIX + banId, JSON.stringify(payload), { retain: true, qos: 1 });
+          client.publish(lbt, "", { retain: true, qos: 1 });
+          bans.set(banId, payload);
+          lbEntries.delete(lbt);
+          render();
+        });
+      });
+    }
   }
 
   function connectMqtt(){
@@ -262,6 +342,8 @@ button.danger:hover{border-color:#ff7b7b;color:#fff;background:#3a1818}
       client.subscribe(REPORT_PREFIX + "+", { qos: 1 });
       client.subscribe(APPEAL_PREFIX + "+", { qos: 1 });
       client.subscribe(BAN_PREFIX + "+", { qos: 1 });
+      client.subscribe(LB_V3_PREFIX + "+", { qos: 1 });
+      client.subscribe(LB_V2_PREFIX + "+", { qos: 1 });
     });
     client.on("error", () => { st.textContent = "CONNECTION ERROR"; st.className = "status err"; });
     client.on("message", (topic, msg) => {
@@ -291,13 +373,48 @@ button.danger:hover{border-color:#ff7b7b;color:#fff;background:#3a1818}
           } catch {}
         }
         render();
+      } else if(topic.startsWith(LB_V3_PREFIX) || topic.startsWith(LB_V2_PREFIX)){
+        if(!txt) lbEntries.delete(topic);
+        else {
+          try {
+            const rec = JSON.parse(txt);
+            if(rec && Number.isFinite(rec.timeSec)) lbEntries.set(topic, rec);
+          } catch {}
+        }
+        render();
       }
     });
   }
 
+  $("manual-ban-form").addEventListener("submit", e => {
+    e.preventDefault();
+    if(!client?.connected) return;
+    const name = $("mb-name").value.trim();
+    if(!name) return;
+    const durMs = Number($("mb-dur").value || 0);
+    const banId = "b_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
+    const payload = {
+      name,
+      deviceId: $("mb-device").value.trim(),
+      ipHash: "",
+      reason: $("mb-reason").value.trim() || "Manual Moderation Ban",
+      bannedAt: Date.now(),
+      expiresAt: durMs > 0 ? Date.now() + durMs : 0
+    };
+    client.publish(BAN_PREFIX + banId, JSON.stringify(payload), { retain: true, qos: 1 });
+    bans.set(banId, payload);
+    $("mb-name").value = "";
+    $("mb-device").value = "";
+    $("mb-reason").value = "";
+    $("mb-msg").textContent = "BANNED " + name.toUpperCase();
+    setTimeout(() => { $("mb-msg").textContent = ""; }, 2500);
+    render();
+  });
+
   $("tab-reports").addEventListener("click", () => { activeTab = "reports"; render(); });
   $("tab-appeals").addEventListener("click", () => { activeTab = "appeals"; render(); });
   $("tab-bans").addEventListener("click", () => { activeTab = "bans"; render(); });
+  $("tab-lb").addEventListener("click", () => { activeTab = "lb"; render(); });
 
   $("gate-form").addEventListener("submit", async e => {
     e.preventDefault();
