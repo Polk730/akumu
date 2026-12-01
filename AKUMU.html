@@ -4825,9 +4825,6 @@ function startMqttVoiceCapture(stream){
     const boosted=Math.tanh(raw*2.2);
     u8[i]=Math.max(0,Math.min(255,Math.round(boosted*127+128)));
    }
-   const rms=Math.sqrt(sumSq/outLen),nowMs=Date.now();
-   if(rms>=.0006)window._voiceHoldUntil=nowMs+650;
-   if(nowMs>(window._voiceHoldUntil||0))return;
    let bin="";for(let i=0;i<u8.length;i++)bin+=String.fromCharCode(u8[i]);
    _A.sendAction("voice_pcm",{id:_A.id,sr:8000,d:btoa(bin)});
   };
@@ -4847,15 +4844,23 @@ function playRemoteVoicePcm(senderId,b64,sr=8000){
    if(i<fade)v*=i/fade; else if(i>=len-fade)v*=(len-1-i)/fade;
    ch[i]=v;
   }
+  if(!window._walkieFxBus||window._walkieFxBus.ctx!==a){
+   const hp=a.createBiquadFilter();hp.type="highpass",hp.frequency.value=460;
+   const lp=a.createBiquadFilter();lp.type="lowpass",lp.frequency.value=2650;
+   const sh=a.createWaveShaper(),cv=new Float32Array(256);
+   for(let i=0;i<256;i++){const v=i*2/256-1;cv[i]=Math.tanh(v*2.1)}
+   sh.curve=cv,hp.connect(sh).connect(lp).connect(a.destination);
+   window._walkieFxBus={ctx:a,input:hp};
+  }
   const src=a.createBufferSource();src.buffer=buf;
   let dist=0,avMatch=null;
   for(const av of Pp.values())if(av.id===senderId){avMatch=av,dist=gt.position.distanceTo(av.figure.root.position);break}
   avMatch?.figure?.showChat?.("[RADIO]",1200);
   const prox=pA.clamp(1-dist/26,.38,1);
-  const g=a.createGain();g.gain.value=Math.min(2.0,(Number(Ea?.voice)||1.55)*prox);
-  src.connect(g).connect(a.destination);
+  const g=a.createGain();g.gain.value=Math.min(2.1,(Number(Ea?.voice)||1.55)*prox);
+  src.connect(g).connect(window._walkieFxBus.input);
   const now=a.currentTime,prev=_voicePlayNext.get(senderId)||0;
-  const startAt=prev>now&&prev-now<.9?prev:now+.09;
+  const startAt=prev>now&&prev-now<1.2?prev:now+.14;
   src.start(startAt);
   _voicePlayNext.set(senderId,startAt+buf.duration);
  }catch{}
