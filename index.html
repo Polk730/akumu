@@ -4825,7 +4825,9 @@ function startMqttVoiceCapture(stream){
     const boosted=Math.tanh(raw*2.2);
     u8[i]=Math.max(0,Math.min(255,Math.round(boosted*127+128)));
    }
-   if(Math.sqrt(sumSq/outLen)<.0008)return;
+   const rms=Math.sqrt(sumSq/outLen),nowMs=Date.now();
+   if(rms>=.0006)window._voiceHoldUntil=nowMs+650;
+   if(nowMs>(window._voiceHoldUntil||0))return;
    let bin="";for(let i=0;i<u8.length;i++)bin+=String.fromCharCode(u8[i]);
    _A.sendAction("voice_pcm",{id:_A.id,sr:8000,d:btoa(bin)});
   };
@@ -4839,16 +4841,21 @@ function playRemoteVoicePcm(senderId,b64,sr=8000){
   a.state!=="running"&&a.resume().catch(()=>{});
   const bin=atob(b64),len=bin.length;if(!len)return;
   const buf=a.createBuffer(1,len,sr||8000),ch=buf.getChannelData(0);
-  for(let i=0;i<len;i++)ch[i]=(bin.charCodeAt(i)-128)/127;
+  const fade=Math.min(40,Math.floor(len/6));
+  for(let i=0;i<len;i++){
+   let v=(bin.charCodeAt(i)-128)/127;
+   if(i<fade)v*=i/fade; else if(i>=len-fade)v*=(len-1-i)/fade;
+   ch[i]=v;
+  }
   const src=a.createBufferSource();src.buffer=buf;
   let dist=0,avMatch=null;
   for(const av of Pp.values())if(av.id===senderId){avMatch=av,dist=gt.position.distanceTo(av.figure.root.position);break}
-  avMatch?.figure?.showChat?.("[RADIO]",900);
+  avMatch?.figure?.showChat?.("[RADIO]",1200);
   const prox=pA.clamp(1-dist/26,.38,1);
   const g=a.createGain();g.gain.value=Math.min(2.0,(Number(Ea?.voice)||1.55)*prox);
   src.connect(g).connect(a.destination);
   const now=a.currentTime,prev=_voicePlayNext.get(senderId)||0;
-  const startAt=prev>now&&prev-now<.45?prev:now+.015;
+  const startAt=prev>now&&prev-now<.9?prev:now+.09;
   src.start(startAt);
   _voicePlayNext.set(senderId,startAt+buf.duration);
  }catch{}
@@ -5636,7 +5643,7 @@ async function parseGlbToGroup(buf){
  const mats=(json.materials||[]).map(m=>{
   const pbr=m.pbrMetallicRoughness||{},sg=m.extensions?.KHR_materials_pbrSpecularGlossiness||{};
   const cf=pbr.baseColorFactor||sg.diffuseFactor||[1,1,1,1];
-  const opts={color:new ZA(cf[0],cf[1],cf[2]),roughness:pbr.roughnessFactor??.82,metalness:Math.min(.65,pbr.metallicFactor??.1),side:2};
+  const opts={color:new ZA(cf[0],cf[1],cf[2]),roughness:Math.max(.58,pbr.roughnessFactor??.82),metalness:Math.min(.22,pbr.metallicFactor??.08),side:2};
   const texRef=pbr.baseColorTexture||sg.diffuseTexture;
   if(texRef&&json.textures?.[texRef.index]){
    const src=json.textures[texRef.index].source;
@@ -5708,7 +5715,9 @@ async function parseGlbToGroup(buf){
  if(!Number.isFinite(maxDim)||maxDim<1e-9)throw new Error("3D model has zero size.");
  const scF=Math.min(1.72/Math.max(1e-6,size.y),1.35/Math.max(1e-6,size.x,size.z));
  root.scale.multiplyScalar(scF);
- root.position.set(-center.x*scF,-box.min.y*scF,-center.z*scF);
+ root.updateMatrixWorld(!0);
+ const b2=(new op).setFromObject(root),c2=new x;b2.getCenter(c2);
+ root.position.set(root.position.x-c2.x,root.position.y-b2.min.y+.02,root.position.z-c2.z);
  const wrap=new Qt;wrap.add(root);return wrap;
 }
 function loadGlbAvatar(rawUrl){
