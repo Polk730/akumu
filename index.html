@@ -5789,30 +5789,53 @@ syncBanScreenUI();
 {const glEl=f("game-loading"),beam=glEl?.querySelector(".loading-beam");if(glEl&&beam){let lx=innerWidth*.5,ly=innerHeight*.44,raf=0;const apply=()=>{raf=0,beam.style.transform=`translate3d(${lx}px,${ly}px,0)`};const mv=e=>{if(glEl.hidden)return;document.pointerLockElement&&document.exitPointerLock();lx=e.clientX,ly=e.clientY,raf||(raf=requestAnimationFrame(apply))};glEl.addEventListener("pointermove",mv,{passive:!0});glEl.addEventListener("pointerdown",mv,{passive:!0})}}
 
 const NM_WING=7;
+function _nmTone(freq,dur=.09,type="sine",vol=.05){
+ try{
+  const ctx=xt?.ctx;if(!ctx)return;
+  const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;
+  o.type=type,o.frequency.setValueAtTime(freq,t);
+  g.gain.setValueAtTime(vol,t),g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g),g.connect(ctx.destination),o.start(t),o.stop(t+dur);
+ }catch{}
+}
 window.AKUMU_PUZZLES={
  pbx_switchboard:{
-  id:"pbx_switchboard",title:"1986 PBX SWITCHBOARD",sub:"Patch TRUNK IN (J1) to EXT 404 (J16) in 3 hops. Avoid sparking shorted jacks.",
+  id:"pbx_switchboard",title:"1986 PBX SWITCHBOARD",sub:"Patch TRUNK (J1) to EXT 404 (J16) across adjacent jacks. Avoid sparking [ERR] jacks.",
   init(rng){
-   const shorts=new Set;while(shorts.size<4){const k=1+Math.floor(rng()*14);if(k!==5&&k!==10)shorts.add(k)}
+   const bfs=sh=>{const q=[0],vis=new Set([0]);while(q.length){const u=q.shift();if(u===15)return!0;const r=u>>2,c=u&3;for(const[dr,dc]of[[1,0],[-1,0],[0,1],[0,-1]]){const nr=r+dr,nc=c+dc;if(nr>=0&&nr<4&&nc>=0&&nc<4){const v=nr*4+nc;if(!vis.has(v)&&!sh.has(v)){vis.add(v),q.push(v)}}}}return!1};
+   let shorts=new Set;
+   for(let tries=0;tries<40;tries++){
+    const cand=new Set;while(cand.size<4){const k=1+Math.floor(rng()*14);cand.add(k)}
+    if(bfs(cand)){shorts=cand;break}
+   }
    return{shorts:[...shorts],path:[0],solved:!1};
   },
   render(st,body,status,onSolve,onSync){
    const labels=["TRUNK","J2","J3","J4","J5","J6","J7","J8","J9","J10","J11","J12","J13","J14","J15","404"];
    const draw=()=>{
-    body.innerHTML=`<div class="nmp-grid4">${labels.map((lb,i)=>{
+    let segs="";
+    for(let i=1;i<st.path.length;i++){
+     const a=st.path[i-1],b=st.path[i];
+     const x1=(a%4)*25+12.5,y1=Math.floor(a/4)*25+12.5,x2=(b%4)*25+12.5,y2=Math.floor(b/4)*25+12.5;
+     const mx=(x1+x2)/2,my=(y1+y2)/2+7;
+     segs+=`<path d="M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}" stroke="#ebd79a" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+    }
+    body.innerHTML=`<div style="position:relative"><div class="nmp-grid4">${labels.map((lb,i)=>{
      const isS=st.shorts.includes(i),inP=st.path.includes(i);
      return`<button type="button" class="nmp-jack${isS?" short":inP?" ok":""}" data-j="${i}">${lb}${isS?" [ERR]":""}</button>`;
-    }).join("")}</div><div class="nmp-row"><span style="font-size:10px;color:#a59e8a">LINE: ${st.path.map(i=>labels[i]).join(" -> ")}</span><button type="button" class="nmp-btn" id="pbx-rst">RESET CORDS</button></div>`;
-    body.querySelector("#pbx-rst").onclick=()=>{st.path=[0],status.textContent="Cords unplugged.",status.className="nmp-status",draw(),onSync()};
+    }).join("")}</div><svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">${segs}</svg></div><div class="nmp-row"><span style="font-size:10px;color:#a59e8a">PATCH: ${st.path.map(i=>labels[i]).join(" -> ")}</span><button type="button" class="nmp-btn" id="pbx-rst">UNPLUG ALL</button></div>`;
+    body.querySelector("#pbx-rst").onclick=()=>{st.path=[0],_nmTone(180,.07,"triangle",.04),status.textContent="Patch cords reset.",status.className="nmp-status",draw(),onSync()};
     body.querySelectorAll(".nmp-jack").forEach(b=>b.onclick=()=>{
      if(st.solved)return;
      const j=Number(b.dataset.j),last=st.path[st.path.length-1];
-     if(st.shorts.includes(j)){xt.door(),status.textContent="SHORT CIRCUIT — SPARKING JACK!",status.className="nmp-status err",st.path=[0],draw(),onSync();return}
-     const r1=Math.floor(last/4),c1=last%4,r2=Math.floor(j/4),c2=j%4;
-     if(Math.abs(r1-r2)+Math.abs(c1-c2)!==1){status.textContent="Patch cords only reach adjacent jacks.",status.className="nmp-status err";return}
+     if(j===last&&st.path.length>1){st.path.pop(),_nmTone(240,.05),draw(),onSync();return}
+     if(st.shorts.includes(j)){_nmTone(95,.18,"sawtooth",.07),xt.door(),status.textContent="SHORT CIRCUIT — SPARKING JACK! CORDS RESET.",status.className="nmp-status err",st.path=[0],draw(),onSync();return}
+     const r1=last>>2,c1=last&3,r2=j>>2,c2=j&3;
+     if(Math.abs(r1-r2)+Math.abs(c1-c2)!==1){status.textContent="Patch cords only reach adjacent jacks (up/down/left/right).",status.className="nmp-status err";return}
      if(!st.path.includes(j))st.path.push(j);
-     if(j===15){st.solved=!0,status.textContent="EXT 404 BRIDGED — CLEAR DIAL TONE.",status.className="nmp-status",onSolve()}
-     else status.textContent="Cord patched.",status.className="nmp-status";
+     _nmTone(420+st.path.length*38,.07,"sine",.045);
+     if(j===15){st.solved=!0,_nmTone(880,.22,"sine",.06),status.textContent="EXT 404 BRIDGED — CLEAR 1986 DIAL TONE.",status.className="nmp-status",onSolve()}
+     else status.textContent="Cord patched cleanly.",status.className="nmp-status";
      draw(),onSync();
     });
    };
@@ -5820,25 +5843,40 @@ window.AKUMU_PUZZLES={
   }
  },
  microfiche_reader:{
-  id:"microfiche_reader",title:"MICROFICHE ARCHIVE READER",sub:"Align X/Y cranks to center the 3 red security stamps and sharpen the focus ring.",
-  init(rng){return{tx:25+Math.floor(rng()*50),ty:25+Math.floor(rng()*50),tf:30+Math.floor(rng()*45),x:10,y:85,f:10,solved:!1}},
+  id:"microfiche_reader",title:"MICROFICHE ARCHIVE READER",sub:"Turn X/Y cranks to frame all 3 red security stamps inside the reticle, then sharpen Focus.",
+  init(rng){return{tx:22+Math.floor(rng()*56),ty:22+Math.floor(rng()*56),tf:25+Math.floor(rng()*50),x:8,y:90,f:12,solved:!1}},
   render(st,body,status,onSolve,onSync){
-   body.innerHTML=`<canvas class="nmp-crt" id="mf-cv" width="440" height="160"></canvas><div class="nmp-row"><span>X-CRANK</span><input id="mf-x" type="range" min="0" max="100" value="${st.x}"></div><div class="nmp-row"><span>Y-CRANK</span><input id="mf-y" type="range" min="0" max="100" value="${st.y}"></div><div class="nmp-row"><span>FOCUS</span><input id="mf-f" type="range" min="0" max="100" value="${st.f}"></div>`;
+   body.innerHTML=`<canvas class="nmp-crt" id="mf-cv" width="440" height="170"></canvas><div class="nmp-row"><span>X-CRANK</span><input id="mf-x" type="range" min="0" max="100" value="${st.x}"><span id="mf-xv" style="min-width:34px;text-align:right;font-size:10px">${st.x}</span></div><div class="nmp-row"><span>Y-CRANK</span><input id="mf-y" type="range" min="0" max="100" value="${st.y}"><span id="mf-yv" style="min-width:34px;text-align:right;font-size:10px">${st.y}</span></div><div class="nmp-row"><span>FOCUS</span><input id="mf-f" type="range" min="0" max="100" value="${st.f}"><span id="mf-fv" style="min-width:34px;text-align:right;font-size:10px">${st.f}</span></div>`;
    const cv=body.querySelector("#mf-cv"),ctx=cv.getContext("2d");
    const draw=()=>{
-    const blur=Math.abs(st.f-st.tf)*.22;
+    const fErr=Math.abs(st.f-st.tf),blur=fErr*.2;
     ctx.filter=`blur(${blur.toFixed(1)}px)`;
-    ctx.fillStyle="#041209",ctx.fillRect(0,0,440,160);
-    ctx.strokeStyle="#1f5e33",ctx.lineWidth=1;
-    for(let gx=0;gx<440;gx+=40){ctx.beginPath(),ctx.moveTo(gx,0),ctx.lineTo(gx,160),ctx.stroke()}
-    for(let gy=0;gy<160;gy+=32){ctx.beginPath(),ctx.moveTo(0,gy),ctx.lineTo(440,gy),ctx.stroke()}
-    const ox=220+(st.x-st.tx)*3.2,oy=80+(st.y-st.ty)*1.6;
+    ctx.fillStyle="#031107",ctx.fillRect(0,0,440,170);
+    // 1986 hotel floorplan blueprint lines
+    ctx.strokeStyle="#1d6634",ctx.lineWidth=1;
+    for(let gx=0;gx<440;gx+=44){ctx.beginPath(),ctx.moveTo(gx,0),ctx.lineTo(gx,170),ctx.stroke()}
+    for(let gy=0;gy<170;gy+=34){ctx.beginPath(),ctx.moveTo(0,gy),ctx.lineTo(440,gy),ctx.stroke()}
+    const ox=220+(st.x-st.tx)*3.2,oy=85+(st.y-st.ty)*1.5;
+    ctx.strokeStyle="#58b874",ctx.lineWidth=1.6,ctx.strokeRect(ox-64,oy-40,128,80);
+    ctx.fillStyle="#58b874",ctx.font="10px Courier New,monospace",ctx.fillText("WING B — 1986 ARCHIVE",ox-58,oy-26);
     ctx.fillStyle="#e04848";
-    for(const[dx,dy]of[[-28,-12],[0,14],[28,-10]])ctx.fillRect(ox+dx-6,oy+dy-6,12,12);
+    for(const[dx,dy,lbl]of[[-32,-4,"A"],[0,16,"B"],[32,-4,"C"]]){
+     ctx.fillRect(ox+dx-7,oy+dy-7,14,14);
+     ctx.fillStyle="#fff",ctx.fillText(lbl,ox+dx-3,oy+dy+3),ctx.fillStyle="#e04848";
+    }
     ctx.filter="none";
-    ctx.strokeStyle="#88e09b",ctx.strokeRect(184,48,72,64);
-    if(!st.solved&&Math.abs(st.x-st.tx)<=4&&Math.abs(st.y-st.ty)<=4&&Math.abs(st.f-st.tf)<=5){
-     st.solved=!0,status.textContent="STAMPS ALIGNED — UV KEYCARD PATTERN REVEALED.",status.className="nmp-status",onSolve(),onSync();
+    // Scanlines + center target reticle
+    ctx.fillStyle="rgba(0,0,0,.18)";for(let sy=0;sy<170;sy+=4)ctx.fillRect(0,sy,440,1);
+    const aligned=Math.abs(st.x-st.tx)<=4&&Math.abs(st.y-st.ty)<=4;
+    ctx.strokeStyle=aligned&&fErr<=5?"#9ff5b3":"#ebd79a",ctx.lineWidth=1.5,ctx.strokeRect(174,47,92,76);
+    ctx.beginPath(),ctx.moveTo(220,38),ctx.lineTo(220,47),ctx.moveTo(220,123),ctx.lineTo(220,132),ctx.moveTo(165,85),ctx.lineTo(174,85),ctx.moveTo(266,85),ctx.lineTo(275,85),ctx.stroke();
+    body.querySelector("#mf-xv").textContent=st.x;
+    body.querySelector("#mf-yv").textContent=st.y;
+    body.querySelector("#mf-fv").textContent=st.f;
+    if(!st.solved&&aligned&&fErr<=5){
+     st.solved=!0,_nmTone(740,.18,"sine",.055),status.textContent="STAMPS ALIGNED & FOCUSED — UV KEYCARD PATTERN REVEALED.",status.className="nmp-status",onSolve(),onSync();
+    }else if(!st.solved){
+     status.textContent=aligned?"Centered! Now sharpen the Focus Ring.":"Pan X/Y cranks to center the 3 red stamps in the box.";
     }
    };
    ["x","y","f"].forEach(k=>{body.querySelector("#mf-"+k).oninput=e=>{st[k]=Number(e.target.value),draw(),onSync()}});
@@ -5846,61 +5884,98 @@ window.AKUMU_PUZZLES={
   }
  },
  reel_to_reel:{
-  id:"reel_to_reel",title:"REEL-TO-REEL TAPE CALIBRATOR",sub:"Thread tape, set Direction to FWD, Speed to 7.5 IPS, and trim Pitch into the 0 dB zone.",
-  init(rng){return{threaded:!1,dir:"REV",ips:3.75,pitch:15,targetPitch:45+Math.floor(rng()*35),solved:!1}},
+  id:"reel_to_reel",title:"REEL-TO-REEL TAPE CALIBRATOR",sub:"Thread magnetic tape, set DIR=FWD, Speed=7.5 IPS, and trim Pitch into the 0 dB green zone.",
+  init(rng){return{threaded:!1,dir:"REV",ips:3.75,pitch:15,targetPitch:35+Math.floor(rng()*45),solved:!1}},
   render(st,body,status,onSolve,onSync){
    const draw=()=>{
     const dbErr=Math.abs(st.pitch-st.targetPitch);
+    const vuPct=st.threaded?Math.max(5,Math.min(100,100-dbErr*1.4)):0;
     const aligned=st.threaded&&st.dir==="FWD"&&st.ips===7.5&&dbErr<=5;
-    if(aligned&&!st.solved){st.solved=!0,status.textContent="0 dB LOCKED — RECORDING: 'EXIT BULKHEAD OVERRIDE READY.'",status.className="nmp-status",onSolve()}
-    body.innerHTML=`<div class="nmp-row"><button id="rt-th" class="nmp-btn${st.threaded?" on":""}" type="button">${st.threaded?"TAPE THREADED":"THREAD TAPE"}</button><button id="rt-dir" class="nmp-btn${st.dir==="FWD"?" on":""}" type="button">DIR: ${st.dir}</button><button id="rt-ips" class="nmp-btn${st.ips===7.5?" on":""}" type="button">${st.ips} IPS</button></div><div class="nmp-row"><span>PITCH TRIM</span><input id="rt-p" type="range" min="0" max="100" value="${st.pitch}"><span style="min-width:68px;text-align:right;color:${aligned?"#88e09b":"#ebd79a"}">${st.threaded?(dbErr<=5?"0 dB OK":(dbErr<15?"NEAR 0 dB":"STATIC")):"NO TAPE"}</span></div>`;
-    body.querySelector("#rt-th").onclick=()=>{st.threaded=!0,draw(),onSync()};
-    body.querySelector("#rt-dir").onclick=()=>{st.dir=st.dir==="REV"?"FWD":"REV",draw(),onSync()};
-    body.querySelector("#rt-ips").onclick=()=>{st.ips=st.ips===3.75?7.5:st.ips===7.5?15:3.75,draw(),onSync()};
-    body.querySelector("#rt-p").oninput=e=>{st.pitch=Number(e.target.value),draw(),onSync()};
+    if(aligned&&!st.solved){st.solved=!0,_nmTone(660,.2,"sine",.06),status.textContent="0 dB LOCKED — RECORDING: 'AUXILIARY BULKHEAD OVERRIDE READY.'",status.className="nmp-status",onSolve()}
+    body.innerHTML=`<div class="nmp-row"><button id="rt-th" class="nmp-btn${st.threaded?" on":""}" type="button">${st.threaded?"TAPE THREADED":"1. THREAD TAPE"}</button><button id="rt-dir" class="nmp-btn${st.dir==="FWD"?" on":""}" type="button">DIR: ${st.dir}</button><button id="rt-ips" class="nmp-btn${st.ips===7.5?" on":""}" type="button">${st.ips} IPS</button></div><div style="margin:10px 0;padding:10px;background:#080b0a;border:1px solid #9a9e8b33"><div style="display:flex;justify-content:space-between;font-size:10px;color:#a59e8a;margin-bottom:5px"><span>ANALOG VU METER</span><span style="color:${aligned?"#88e09b":"#ebd79a"}">${st.threaded?(dbErr<=5?"0 dB LOCK":(dbErr<16?"NEAR 0 dB":"STATIC")):"NO SIGNAL"}</span></div><div style="height:10px;background:#161b18;position:relative;overflow:hidden"><div style="height:100%;width:${vuPct}%;background:${dbErr<=5?"#58c472":"#d4a957"};transition:width .08s"></div></div></div><div class="nmp-row"><span>PITCH TRIM</span><input id="rt-p" type="range" min="0" max="100" value="${st.pitch}"></div>`;
+    body.querySelector("#rt-th").onclick=()=>{st.threaded=!0,_nmTone(210,.08,"triangle",.04),draw(),onSync()};
+    body.querySelector("#rt-dir").onclick=()=>{st.dir=st.dir==="REV"?"FWD":"REV",_nmTone(st.dir==="FWD"?440:190,.07,"triangle",.04),draw(),onSync()};
+    body.querySelector("#rt-ips").onclick=()=>{st.ips=st.ips===3.75?7.5:st.ips===7.5?15:3.75,_nmTone(st.ips===7.5?520:260,.07,"triangle",.04),draw(),onSync()};
+    body.querySelector("#rt-p").oninput=e=>{st.pitch=Number(e.target.value);if(st.threaded){const err=Math.abs(st.pitch-st.targetPitch);_nmTone(260+(100-err)*3.4,.05,err<=5?"sine":"sawtooth",.028)}draw(),onSync()};
    };
    draw();
   }
  },
  boiler_manifold:{
-  id:"boiler_manifold",title:"BOILER MANIFOLD PRESSURE",sub:"Balance MAIN=45, EAST=60, CORE=30 PSI simultaneously. Above 90 PSI triggers blow-off reset.",
-  init(){return{psi:[30,40,50],solved:!1}},
+  id:"boiler_manifold",title:"BOILER MANIFOLD PRESSURE",sub:"Stabilize MAIN=45, EAST=60, CORE=30 PSI simultaneously. Exceeding 90 PSI triggers a steam blow-off reset.",
+  init(rng){
+   // Generate a guaranteed-solvable starting pressure 3-4 steps away from [45,60,30]
+   const steps=[[15,0,-10],[0,20,-10],[-15,10,10]];
+   let p=[45,60,30];
+   const n=3+Math.floor(rng()*2);
+   for(let i=0;i<n;i++){
+    const mv=steps[Math.floor(rng()*steps.length)];
+    const cand=[p[0]-mv[0],p[1]-mv[1],p[2]-mv[2]];
+    if(cand.every(v=>v>=10&&v<=80))p=cand;
+   }
+   if(p[0]===45&&p[1]===60&&p[2]===30)p=[30,30,50];
+   return{start:[...p],psi:[...p],solved:!1};
+  },
   render(st,body,status,onSolve,onSync){
-   const tgt=[45,60,30];
+   const tgt=[45,60,30],names=["MAIN","EAST","CORE"];
+   const dialSvg=(v,t)=>{
+    const ang=-125+Math.min(100,v)*2.5,col=v===t?"#88e09b":v>=80?"#ff6b6b":"#ebd79a";
+    return`<svg width="74" height="54" viewBox="0 0 80 58"><path d="M 10 48 A 32 32 0 1 1 70 48" fill="none" stroke="#2c332e" stroke-width="5"/><line x1="40" y1="44" x2="40" y2="16" stroke="${col}" stroke-width="2.5" stroke-linecap="round" transform="rotate(${ang} 40 44)"/><circle cx="40" cy="44" r="3.5" fill="${col}"/></svg>`;
+   };
    const draw=()=>{
-    const names=["MAIN","EAST","CORE"];
-    body.innerHTML=`<div class="nmp-gauge">${st.psi.map((v,i)=>`<div class="nmp-gbox"><div>${names[i]}</div><div class="nmp-gval${v===tgt[i]?" ok":v>=80?" hi":""}">${v} PSI</div><div style="font-size:10px;color:#a59e8a">TARGET: ${tgt[i]}</div></div>`).join("")}</div><div class="nmp-row"><button id="bm-v1" class="nmp-btn" type="button">VALVE 1 (+15/0/-10)</button><button id="bm-v2" class="nmp-btn" type="button">VALVE 2 (0/+20/-10)</button><button id="bm-v3" class="nmp-btn" type="button">VALVE 3 (-15/+10/+10)</button><button id="bm-p" class="nmp-btn bad" type="button">PURGE</button></div>`;
+    body.innerHTML=`<div class="nmp-gauge">${st.psi.map((v,i)=>`<div class="nmp-gbox"><div>${names[i]}</div>${dialSvg(v,tgt[i])}<div class="nmp-gval${v===tgt[i]?" ok":v>=80?" hi":""}">${v} PSI</div><div style="font-size:10px;color:#a59e8a">TARGET: ${tgt[i]}</div></div>`).join("")}</div><div class="nmp-row" style="flex-wrap:wrap"><button id="bm-v1" class="nmp-btn" type="button">V1 (+15 / 0 / -10)</button><button id="bm-v2" class="nmp-btn" type="button">V2 (0 / +20 / -10)</button><button id="bm-v3" class="nmp-btn" type="button">V3 (-15 / +10 / +10)</button><button id="bm-p" class="nmp-btn bad" type="button">PURGE</button></div>`;
     const apply=(d0,d1,d2)=>{
      if(st.solved)return;
      st.psi=[Math.max(0,st.psi[0]+d0),Math.max(0,st.psi[1]+d1),Math.max(0,st.psi[2]+d2)];
-     if(st.psi.some(v=>v>90)){st.psi=[30,40,50],xt.fall(),status.textContent="OVERPRESSURE BLOW-OFF! RESET TO 30/40/50.",status.className="nmp-status err"}
-     else if(st.psi[0]===45&&st.psi[1]===60&&st.psi[2]===30){st.solved=!0,status.textContent="MANIFOLD STABILIZED — STEAM LINES CLEAR.",status.className="nmp-status",onSolve()}
-     else status.textContent="Valves adjusted.",status.className="nmp-status";
+     if(st.psi.some(v=>v>90)){st.psi=[...(st.start||[30,30,50])],_nmTone(110,.25,"sawtooth",.07),xt.fall(),status.textContent="OVERPRESSURE BLOW-OFF! CHAMBERS RESET.",status.className="nmp-status err"}
+     else if(st.psi[0]===45&&st.psi[1]===60&&st.psi[2]===30){st.solved=!0,_nmTone(720,.22,"sine",.06),status.textContent="MANIFOLD STABILIZED — STEAM LINES CLEAR.",status.className="nmp-status",onSolve()}
+     else{_nmTone(260,.07,"triangle",.04),status.textContent="Pressure shifted across manifold.",status.className="nmp-status"}
      draw(),onSync();
     };
     body.querySelector("#bm-v1").onclick=()=>apply(15,0,-10);
     body.querySelector("#bm-v2").onclick=()=>apply(0,20,-10);
     body.querySelector("#bm-v3").onclick=()=>apply(-15,10,10);
-    body.querySelector("#bm-p").onclick=()=>{st.psi=[30,40,50],status.textContent="Chambers purged.",status.className="nmp-status",draw(),onSync()};
+    body.querySelector("#bm-p").onclick=()=>{st.psi=[...(st.start||[30,30,50])],_nmTone(160,.1,"triangle",.04),status.textContent="Manifold purged to initial pressure.",status.className="nmp-status",draw(),onSync()};
    };
    draw();
   }
  },
  darkroom_enlarger:{
-  id:"darkroom_enlarger",title:"DARKROOM ENLARGER & BATH",sub:"Set exposure to 6s, expose negative, then process in DEVELOPER -> STOP BATH -> FIXER.",
-  init(){return{exp:3,stage:0,solved:!1}},
+  id:"darkroom_enlarger",title:"DARKROOM ENLARGER & BATH",sub:"Expose at 6s, dip in DEVELOPER, pull into STOP BATH inside 55%-85% contrast, then FIXER.",
+  init(){return{exp:3,stage:0,devPct:0,solved:!1}},
   render(st,body,status,onSolve,onSync){
-   const stages=["INSERT NEGATIVE","EXPOSED (6S)","IN DEVELOPER","STOP BATHED","FIXED & REVEALED"];
+   clearInterval(window._drDevInt);
    const draw=()=>{
-    body.innerHTML=`<div class="nmp-row"><span>EXPOSURE TIMER:</span><button id="dr-3" class="nmp-btn${st.exp===3?" on":""}" type="button">3S</button><button id="dr-6" class="nmp-btn${st.exp===6?" on":""}" type="button">6S</button><button id="dr-9" class="nmp-btn${st.exp===9?" on":""}" type="button">9S</button><button id="dr-ex" class="nmp-btn" type="button">EXPOSE</button></div><div class="nmp-trays"><button id="dr-t1" class="nmp-btn${st.stage>=2?" on":""}" type="button">1. DEVELOPER</button><button id="dr-t2" class="nmp-btn${st.stage>=3?" on":""}" type="button">2. STOP BATH</button><button id="dr-t3" class="nmp-btn${st.stage>=4?" on":""}" type="button">3. FIXER</button></div><div style="padding:12px;background:#1a0505;border:1px solid #8b0000;color:#ffbdbd;text-align:center;font-size:11px">SAFELIGHT STATUS: ${stages[st.stage]}</div>`;
-    [3,6,9].forEach(v=>{body.querySelector("#dr-"+v).onclick=()=>{st.exp=v,draw(),onSync()}});
+    const inWin=st.devPct>=55&&st.devPct<=85;
+    const printBg=st.stage===0?"#120404":st.stage===1?"#1c0606":st.devPct>88?"#050101":`rgba(185,48,48,${Math.min(.9,st.devPct/100)})`;
+    body.innerHTML=`<div class="nmp-row"><span>EXPOSURE:</span><button id="dr-3" class="nmp-btn${st.exp===3?" on":""}" type="button">3S</button><button id="dr-6" class="nmp-btn${st.exp===6?" on":""}" type="button">6S</button><button id="dr-9" class="nmp-btn${st.exp===9?" on":""}" type="button">9S</button><button id="dr-ex" class="nmp-btn" type="button">EXPOSE</button></div><div class="nmp-trays"><button id="dr-t1" class="nmp-btn${st.stage===2?" on":""}" type="button">1. DEVELOPER</button><button id="dr-t2" class="nmp-btn${st.stage>=3?" on":""}" type="button">2. STOP BATH</button><button id="dr-t3" class="nmp-btn${st.stage>=4?" on":""}" type="button">3. FIXER</button></div><div style="padding:14px;background:#160404;border:1px solid #8b0000;text-align:center"><div style="height:56px;margin-bottom:8px;border:1px solid #5a1212;background:${printBg};display:flex;align-items:center;justify-content:center;color:#ffd6d6;font-size:11px;letter-spacing:.14em">${st.stage>=2&&st.devPct<=88?"1986 CORRIDOR NEGATIVE — BULKHEAD KEY":st.stage===1?"LATENT IMAGE READY":"BLANK PHOTO PAPER"}</div><div style="font-size:10px;color:${inWin?"#88e09b":"#ffbdbd"}">DEVELOPMENT: ${Math.round(st.devPct)}% ${st.stage===2?(inWin?"[PULL TO STOP BATH NOW!]":"[WAIT FOR 55%-85%]"):""}</div></div>`;
+    [3,6,9].forEach(v=>{body.querySelector("#dr-"+v).onclick=()=>{if(st.stage===2)return;st.exp=v,draw(),onSync()}});
     body.querySelector("#dr-ex").onclick=()=>{
-     if(st.exp!==6){st.stage=0,status.textContent=st.exp<6?"UNDEREXPOSED (BLANK). TRY 6S.":"OVEREXPOSED (BURNED BLACK). TRY 6S.",status.className="nmp-status err",draw(),onSync();return}
-     st.stage=1,status.textContent="Exposed cleanly! Move to DEVELOPER tray.",status.className="nmp-status",draw(),onSync();
+     clearInterval(window._drDevInt);
+     if(st.exp!==6){st.stage=0,st.devPct=0,_nmTone(130,.12,"sawtooth",.05),status.textContent=st.exp<6?"UNDEREXPOSED (BLANK). SET 6S.":"OVEREXPOSED (BURNED BLACK). SET 6S.",status.className="nmp-status err",draw(),onSync();return}
+     st.stage=1,st.devPct=0,_nmTone(480,.08,"sine",.04),status.textContent="Exposed at 6s! Dip into DEVELOPER tray.",status.className="nmp-status",draw(),onSync();
     };
-    body.querySelector("#dr-t1").onclick=()=>{if(st.stage!==1){status.textContent="Expose at 6s first.",status.className="nmp-status err";return}st.stage=2,status.textContent="Image fading in — move to STOP BATH!",status.className="nmp-status",draw(),onSync()};
-    body.querySelector("#dr-t2").onclick=()=>{if(st.stage!==2){status.textContent="Develop the print first.",status.className="nmp-status err";return}st.stage=3,status.textContent="Development halted — move to FIXER!",status.className="nmp-status",draw(),onSync()};
-    body.querySelector("#dr-t3").onclick=()=>{if(st.stage!==3){status.textContent="Use STOP BATH before FIXER.",status.className="nmp-status err";return}st.stage=4,st.solved=!0,status.textContent="PRINT FIXED — MASTER EXIT OVERRIDE CONFIRMED.",status.className="nmp-status",onSolve(),draw(),onSync()};
+    body.querySelector("#dr-t1").onclick=()=>{
+     if(st.stage!==1){status.textContent="Expose negative at 6s first.",status.className="nmp-status err";return}
+     st.stage=2,st.devPct=10,status.textContent="Developing... pull into STOP BATH between 55% and 85%!",status.className="nmp-status",draw(),onSync();
+     clearInterval(window._drDevInt);
+     window._drDevInt=setInterval(()=>{
+      if(f("nm-puzzle-modal").hidden||st.stage!==2){clearInterval(window._drDevInt);return}
+      st.devPct=Math.min(100,st.devPct+5);
+      if(st.devPct>=100){clearInterval(window._drDevInt),st.stage=0,st.devPct=0,_nmTone(110,.2,"sawtooth",.06),status.textContent="OVERDEVELOPED (RUINED)! RE-EXPOSE AT 6S.",status.className="nmp-status err"}
+      draw();
+     },180);
+    };
+    body.querySelector("#dr-t2").onclick=()=>{
+     clearInterval(window._drDevInt);
+     if(st.stage!==2){status.textContent="Dip in DEVELOPER first.",status.className="nmp-status err";return}
+     if(st.devPct<55||st.devPct>85){st.stage=0,st.devPct=0,_nmTone(130,.16,"sawtooth",.05),status.textContent="MISSED WINDOW (55%-85%)! RE-EXPOSE AT 6S.",status.className="nmp-status err",draw(),onSync();return}
+     st.stage=3,_nmTone(560,.1,"sine",.05),status.textContent="Stopped cleanly! Move to FIXER tray.",status.className="nmp-status",draw(),onSync();
+    };
+    body.querySelector("#dr-t3").onclick=()=>{
+     if(st.stage!==3){status.textContent="Use STOP BATH before FIXER.",status.className="nmp-status err";return}
+     st.stage=4,st.solved=!0,_nmTone(820,.22,"sine",.06),status.textContent="PRINT FIXED — MASTER EXIT OVERRIDE CONFIRMED.",status.className="nmp-status",onSolve(),draw(),onSync();
+    };
    };
    draw();
   }
