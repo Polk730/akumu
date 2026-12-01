@@ -5991,6 +5991,140 @@ window.AKUMU_PUZZLES={
    };
    draw();
   }
+ },
+ rotary_intercom:{
+  id:"rotary_intercom",title:"1986 ROTARY INTERCOM",sub:"Dial the 3-digit night-watch extension shown on the brass tag to patch the emergency line.",
+  init(rng){
+   const d=[1+Math.floor(rng()*9),1+Math.floor(rng()*9),1+Math.floor(rng()*9)];
+   return{target:d.join(""),entered:"",solved:!1};
+  },
+  render(st,body,status,onSolve,onSync){
+   const draw=()=>{
+    body.innerHTML=`<div style="padding:10px;background:#080b0a;border:1px solid #9a9e8b33;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center"><span style="font-size:10px;color:#a59e8a">WATCHMAN EXT: <strong style="color:#ebd79a;font-size:13px">${st.target}</strong></span><span style="font-size:15px;letter-spacing:.26em;color:${st.solved?"#88e09b":"#f4eedb"}">${(st.entered+"---").slice(0,3)}</span></div><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">${[1,2,3,4,5,6,7,8,9,0].map(n=>`<button type="button" class="nmp-jack" data-d="${n}">${n}</button>`).join("")}</div><div class="nmp-row"><button type="button" class="nmp-btn" id="ri-clr">HANG UP</button></div>`;
+    body.querySelector("#ri-clr").onclick=()=>{st.entered="",_nmTone(180,.08,"triangle",.04),status.textContent="Line cleared.",status.className="nmp-status",draw(),onSync()};
+    body.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{
+     if(st.solved)return;
+     const d=b.dataset.d;
+     _nmTone(320+Number(d)*42,.08,"sine",.045);
+     st.entered=(st.entered+d).slice(0,3);
+     if(st.entered.length===3){
+      if(st.entered===st.target){st.solved=!0,_nmTone(780,.22,"sine",.06),status.textContent="CONNECTED — NIGHT WATCHMAN RELEASED RELAY.",status.className="nmp-status",onSolve()}
+      else{_nmTone(115,.18,"sawtooth",.06),status.textContent="DEAD LINE — WRONG EXTENSION. HANGING UP.",status.className="nmp-status err",st.entered=""}
+     }else status.textContent="Dialing...",status.className="nmp-status";
+     draw(),onSync();
+    });
+   };
+   draw();
+  }
+ },
+ circuit_breaker:{
+  id:"circuit_breaker",title:"AUXILIARY BREAKER PANEL",sub:"Toggle breakers to hit the exact Target Load without exceeding 100A overload.",
+  init(rng){
+   const amps=[12,18,24,30,42];
+   // Pick a random 2-or-3-breaker subset whose sum <= 96
+   let tgt=48;
+   for(let t=0;t<25;t++){
+    let sum=0,cnt=0;
+    for(const a of amps)if(rng()<.5){sum+=a,cnt++}
+    if(cnt>=2&&sum>=30&&sum<=90){tgt=sum;break}
+   }
+   return{amps,on:[!1,!1,!1,!1,!1],target:tgt,solved:!1};
+  },
+  render(st,body,status,onSolve,onSync){
+   const draw=()=>{
+    const cur=st.amps.reduce((acc,a,i)=>acc+(st.on[i]?a:0),0);
+    body.innerHTML=`<div style="padding:10px;background:#080b0a;border:1px solid #9a9e8b33;margin-bottom:10px;display:flex;justify-content:space-between"><span>LOAD: <strong style="color:${cur===st.target?"#88e09b":cur>100?"#ff6b6b":"#ebd79a"}">${cur}A</strong></span><span>TARGET: <strong style="color:#ebd79a">${st.target}A</strong> (MAX 100A)</span></div><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">${st.amps.map((a,i)=>`<button type="button" class="nmp-btn${st.on[i]?" on":""}" data-bi="${i}" style="padding:14px 4px">${a}A<br>${st.on[i]?"ON":"OFF"}</button>`).join("")}</div>`;
+    body.querySelectorAll("[data-bi]").forEach(b=>b.onclick=()=>{
+     if(st.solved)return;
+     const i=Number(b.dataset.bi);
+     st.on[i]=!st.on[i];
+     const sum=st.amps.reduce((acc,a,k)=>acc+(st.on[k]?a:0),0);
+     if(sum>100){st.on=[!1,!1,!1,!1,!1],_nmTone(100,.22,"sawtooth",.07),status.textContent="OVERLOAD TRIP (>100A)! ALL BREAKERS RESET.",status.className="nmp-status err"}
+     else if(sum===st.target){st.solved=!0,_nmTone(740,.22,"sine",.06),status.textContent="AUXILIARY BUS BALANCED — POWER RESTORED.",status.className="nmp-status",onSolve()}
+     else{_nmTone(st.on[i]?420:240,.06,"triangle",.04),status.textContent="Breaker flipped.",status.className="nmp-status"}
+     draw(),onSync();
+    });
+   };
+   draw();
+  }
+ },
+ radio_tuner:{
+  id:"radio_tuner",title:"SHORTWAVE NUMBERS RADIO",sub:"Select the correct Band (AM/FM) and tune the frequency dial until Signal Lock reaches 100%.",
+  init(rng){
+   return{targetBand:rng()<.5?"AM":"FM",targetFreq:90+Math.floor(rng()*16),band:"AM",freq:88,solved:!1};
+  },
+  render(st,body,status,onSolve,onSync){
+   const draw=()=>{
+    const bandOk=st.band===st.targetBand,err=Math.abs(st.freq-st.targetFreq);
+    const sig=bandOk?Math.max(4,Math.round(100-err*12)):Math.max(2,Math.round(28-err*2));
+    if(bandOk&&err===0&&!st.solved){st.solved=!0,_nmTone(880,.22,"sine",.06),status.textContent=`CARRIER LOCKED (${st.targetBand} ${st.targetFreq}.0 MHz) — NUMBERS CODE DECODED.`,status.className="nmp-status",onSolve()}
+    body.innerHTML=`<div class="nmp-row"><button id="rad-am" class="nmp-btn${st.band==="AM"?" on":""}" type="button">BAND: AM</button><button id="rad-fm" class="nmp-btn${st.band==="FM"?" on":""}" type="button">BAND: FM</button><span style="color:#ebd79a;font-size:13px">${st.freq}.0 MHz</span></div><div style="margin:10px 0;padding:10px;background:#080b0a;border:1px solid #9a9e8b33"><div style="display:flex;justify-content:space-between;font-size:10px;color:#a59e8a;margin-bottom:5px"><span>SIGNAL LOCK</span><span style="color:${sig>=95?"#88e09b":"#ebd79a"}">${sig}%</span></div><div style="height:10px;background:#161b18"><div style="height:100%;width:${sig}%;background:${sig>=95?"#58c472":"#d4a957"};transition:width .08s"></div></div></div><div class="nmp-row"><span>TUNER</span><input id="rad-f" type="range" min="88" max="108" step="1" value="${st.freq}"></div>`;
+    body.querySelector("#rad-am").onclick=()=>{st.band="AM",_nmTone(260,.06,"triangle",.04),draw(),onSync()};
+    body.querySelector("#rad-fm").onclick=()=>{st.band="FM",_nmTone(360,.06,"triangle",.04),draw(),onSync()};
+    body.querySelector("#rad-f").oninput=e=>{st.freq=Number(e.target.value),_nmTone(220+sig*5,.05,bandOk&&err<=1?"sine":"sawtooth",.028),draw(),onSync()};
+   };
+   draw();
+  }
+ },
+ fuse_carousel:{
+  id:"fuse_carousel",title:"CERAMIC FUSE CAROUSEL",sub:"Click two fuse sockets to swap them until all 4 color-coded fuses match the wiring chart.",
+  init(rng){
+   const cols=["RED","AMBER","GREEN","BLUE"];
+   const tgt=[...cols];
+   for(let i=tgt.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[tgt[i],tgt[j]]=[tgt[j],tgt[i]]}
+   const cur=[tgt[1],tgt[2],tgt[3],tgt[0]];
+   return{target:tgt,cur,sel:-1,solved:!1};
+  },
+  render(st,body,status,onSolve,onSync){
+   const hex={RED:"#e57373",AMBER:"#ebd79a",GREEN:"#88e09b",BLUE:"#7ab8f5"};
+   const draw=()=>{
+    body.innerHTML=`<div style="padding:8px 10px;background:#080b0a;border:1px solid #9a9e8b33;margin-bottom:10px;font-size:10px;color:#a59e8a">SCHEMATIC ORDER: ${st.target.map((c,i)=>`<strong style="color:${hex[c]}">${i+1}:${c}</strong>`).join(" · ")}</div><div class="nmp-grid4">${st.cur.map((c,i)=>`<button type="button" class="nmp-jack${st.sel===i?" sel":c===st.target[i]?" ok":""}" data-fi="${i}" style="color:${hex[c]}">SLOT ${i+1}<br>${c}</button>`).join("")}</div>`;
+    body.querySelectorAll("[data-fi]").forEach(b=>b.onclick=()=>{
+     if(st.solved)return;
+     const i=Number(b.dataset.fi);
+     if(st.sel===-1){st.sel=i,_nmTone(340,.05,"sine",.04),draw();return}
+     if(st.sel===i){st.sel=-1,draw();return}
+     [st.cur[st.sel],st.cur[i]]=[st.cur[i],st.cur[st.sel]];
+     st.sel=-1;
+     if(st.cur.every((c,k)=>c===st.target[k])){st.solved=!0,_nmTone(780,.22,"sine",.06),status.textContent="ALL 4 FUSES SEATED — CIRCUIT LIVE.",status.className="nmp-status",onSolve()}
+     else{_nmTone(440,.06,"triangle",.04),status.textContent="Fuses swapped.",status.className="nmp-status"}
+     draw(),onSync();
+    });
+   };
+   draw();
+  }
+ },
+ punch_card_reader:{
+  id:"punch_card_reader",title:"1986 PUNCH-CARD VERIFIER",sub:"Punch the exact 4 holes matching the highlighted master pattern, then press FEED CARD.",
+  init(rng){
+   const pat=new Set;while(pat.size<4)pat.add(Math.floor(rng()*12));
+   return{target:[...pat].sort((a,b)=>a-b),punched:[],solved:!1};
+  },
+  render(st,body,status,onSolve,onSync){
+   const labels=["A1","A2","A3","A4","B1","B2","B3","B4","C1","C2","C3","C4"];
+   const draw=()=>{
+    body.innerHTML=`<div style="padding:8px 10px;background:#080b0a;border:1px solid #9a9e8b33;margin-bottom:10px;font-size:10px;color:#a59e8a">MASTER KEYCARD HOLES: <strong style="color:#ebd79a">${st.target.map(i=>labels[i]).join(" · ")}</strong></div><div class="nmp-grid4">${labels.map((lb,i)=>{
+     const on=st.punched.includes(i);
+     return`<button type="button" class="nmp-jack${on?" ok":""}" data-pi="${i}">${lb}${on?" [●]":" [ ]"}</button>`;
+    }).join("")}</div><div class="nmp-row"><button type="button" class="nmp-btn" id="pc-clr">NEW CARD</button><button type="button" class="nmp-btn on" id="pc-feed">FEED CARD</button></div>`;
+    body.querySelector("#pc-clr").onclick=()=>{st.punched=[],_nmTone(200,.06,"triangle",.04),draw(),onSync()};
+    body.querySelector("#pc-feed").onclick=()=>{
+     if(st.solved)return;
+     const got=[...st.punched].sort((a,b)=>a-b).join(",");
+     if(got===st.target.join(",")){st.solved=!0,_nmTone(820,.22,"sine",.06),status.textContent="CARD ACCEPTED — MAGNETIC LOCK RELEASED.",status.className="nmp-status",onSolve()}
+     else{_nmTone(120,.18,"sawtooth",.06),status.textContent="CARD REJECTED — HOLE PATTERN MISMATCH.",status.className="nmp-status err"}
+     draw(),onSync();
+    };
+    body.querySelectorAll("[data-pi]").forEach(b=>b.onclick=()=>{
+     if(st.solved)return;
+     const i=Number(b.dataset.pi);
+     const idx=st.punched.indexOf(i);
+     idx>=0?st.punched.splice(idx,1):st.punched.push(i);
+     _nmTone(380+i*18,.05,"triangle",.04),draw(),onSync();
+    });
+   };
+   draw();
+  }
  }
 };
 window._nmWing=null;
@@ -6163,7 +6297,12 @@ function buildNightmareWing(){
   microfiche_reader:["ARCHIVE READER LOG","ALIGN 3 RED STAMPS","SHARPEN FOCUS RING"],
   reel_to_reel:["TAPE LOGGER 1986","THREAD / FWD / 7.5 IPS","TUNE PITCH TO 0 dB"],
   boiler_manifold:["BOILER PSI CHART","MAIN 45 / EAST 60 / CORE 30","DO NOT EXCEED 90 PSI"],
-  darkroom_enlarger:["DARKROOM TIMING","EXPOSE 6 SECONDS","DEV -> STOP -> FIX"]
+  darkroom_enlarger:["DARKROOM TIMING","EXPOSE 6 SECONDS","DEV -> STOP -> FIX"],
+  rotary_intercom:["NIGHT WATCH DIRECTORY","DIAL 3-DIGIT EXTENSION","PATCH EMERGENCY LINE"],
+  circuit_breaker:["AUXILIARY LOAD CHART","MATCH TARGET AMPERAGE","MAX LOAD 100A"],
+  radio_tuner:["SHORTWAVE LOG 1986","MATCH BAND & FREQUENCY","LOCK CARRIER SIGNAL"],
+  fuse_carousel:["CERAMIC FUSE SCHEMATIC","SEAT ALL 4 COLOR FUSES","SWAP SOCKETS TO MATCH"],
+  punch_card_reader:["KEYCARD VERIFIER 1986","PUNCH 4 MASTER HOLES","FEED CARD TO RELEASE"]
  };
 
  const addProp=(pid,px,cz,faceX)=>{
@@ -6187,6 +6326,24 @@ function buildNightmareWing(){
    const col=new St(new dA(.03,.03,.75,8),metalMat);col.position.set(-faceX*.15,.38,-.35),g.add(col);
    const sl=new St(new Sa(.08,12,10),new Lt({color:13382451,emissive:11141120,emissiveIntensity:1.2}));sl.position.set(0,.68,-.35),g.add(sl);
    for(let t=0;t<3;t++){const tr=new St(new SA(.32,.06,.24),propMat);tr.position.set(0,.03,-.15+t*.28),g.add(tr)}
+  }else if(pid==="rotary_intercom"){
+   const base=new St(new SA(.32,.14,.28),propMat);base.position.set(0,.07,0),g.add(base);
+   const dial=new St(new dA(.08,.08,.03,14),metalMat);dial.rotation.z=faceX*.5,dial.position.set(faceX*.06,.14,0),g.add(dial);
+   const hnd=new St(new dA(.035,.035,.32,10),propMat);hnd.rotation.x=Math.PI/2,hnd.position.set(-faceX*.04,.18,0),g.add(hnd);
+  }else if(pid==="circuit_breaker"){
+   const cab=new St(new SA(.26,.64,.56),metalMat);cab.position.set(-faceX*.12,.32,0),g.add(cab);
+   for(let k=0;k<5;k++){const sw=new St(new SA(.05,.07,.05),trimMat);sw.position.set(faceX*.03,.24,(k-2)*.09),g.add(sw)}
+  }else if(pid==="radio_tuner"){
+   const box=new St(new SA(.34,.24,.64),metalMat);box.position.set(0,.12,0),g.add(box);
+   const ant=new St(new dA(.008,.008,.7,6),metalMat);ant.position.set(-faceX*.1,.55,.22),g.add(ant);
+   const dial=new St(new SA(.03,.08,.44),new Lt({color:15776660,emissive:14502960,emissiveIntensity:.9}));dial.position.set(faceX*.17,.14,0),g.add(dial);
+  }else if(pid==="fuse_carousel"){
+   const tray=new St(new SA(.42,.12,.68),propMat);tray.position.set(0,.06,0),g.add(tray);
+   const fCols=[14969715,15456154,8970395,8042741];
+   fCols.forEach((fc,k)=>{const fu=new St(new dA(.03,.03,.22,10),new Lt({color:fc,emissive:fc,emissiveIntensity:.55}));fu.rotation.z=Math.PI/2,fu.position.set(0,.14,(k-1.5)*.14),g.add(fu)});
+  }else if(pid==="punch_card_reader"){
+   const body2=new St(new SA(.44,.3,.62),metalMat);body2.position.set(0,.15,0),g.add(body2);
+   const slot=new St(new SA(.05,.03,.42),propMat);slot.position.set(faceX*.22,.22,0),g.add(slot);
   }
  };
 
