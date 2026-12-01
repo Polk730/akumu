@@ -4678,7 +4678,8 @@ setInterval(()=>{
  if(!ra||ct!=="playing")return;
  const bots=_getActiveBots();if(!bots.length)return;
  const now=Date.now();
- if(now-_lastBotSolveTs>58000){
+ const _stepMs=Tt===2?225000:Tt===XA?150000:60000;
+ if(now-_lastBotSolveTs>_stepMs){
   _lastBotSolveTs=now;
   botSolveNextStep(_nextBot());
  }else if(now-_lastBotBanterTs>24000&&bots.length>=1){
