@@ -1,26 +1,49 @@
 # AKUMU (1986)
 
-**AKUMU** is a first-person 3D psychological horror escape room built with Three.js and WebAudio, featuring 1–4 player co-op multiplayer.
+**AKUMU** is a standalone first-person 3D psychological horror escape room built with Three.js and Web Audio, featuring 1–4 player Co-op multiplayer, a procedural Nightmare Wing, and a zero-install browser experience.
+
+---
 
 ## Play Online
-- **Live Game (GitHub Pages):** [https://polk730.github.io/akumu/](https://polk730.github.io/akumu/)
+
+- **Full Game:** [https://polk730.github.io/akumu/](https://polk730.github.io/akumu/)
+- **Standalone Demo:** [https://polk730.github.io/akumu/demo.html](https://polk730.github.io/akumu/demo.html)
+
+---
 
 ## Features
-- **Public & Private 4-Player Parties:** Create a **Public Party** (`"<CreatorName> Party"`, listed live in the Reception Lounge browser for one-click joining) or a **Private Party** (joinable via 4-letter lobby code, including late-joining matches in progress).
-- **Reception Waiting Table Customization & Host Controls:**
-  - **3D Character Customization:** Pick your 1986 Coat Color (**Obsidian**, **Crimson**, **Emerald**, **Amber**, **Violet**) and 3D Headgear (**Fedora**, **Aviator Glasses**, **Walkman Headphones**, **Survivor Bandana**, or **None**).
-  - **Ready Check & Host Controls:** Guests toggle a **`READY`** stamp before the match starts; the host can promote another guest to Host (`★ HOST`) or remove guests (`✕ KICK`).
-- **Shared Evidence Clipboard (`TAB`):** Pull up an animated 1986 brass-clip investigation clipboard with auto-pinned room clues and a live squad field-notes input box.
-- **3D Item Pass & Swap (`G`):** Look at any nearby teammate while holding a key, wrench, hammer, wooden crate, VHS tape, washer dial knob, or coffee cup and press `G` to toss it directly into their hands (or swap items in mid-air if they're already holding one).
-- **Shared Co-op Puzzle Progression:** All locks, doors, storage terminal stages, crates, vents, and laundry/basement puzzles synchronize live across all players.
-- **1986 Walkie-Talkie Proximity Radio:** Built-in WebRTC voice chat with a 1986 radio bandpass filter, squelch SFX, and proximity volume (supports Open Mic with `M` to mute or Push-to-Talk by holding `V`).
-- **Smart Context Pings & Emote Wheel:** Press `B` (or `1`–`4`) to emote or point at any puzzle object in the room to spawn a 3D context label and highlight the object for teammates.
-- **Co-op Squad Ending Report & Former Guests Speedrun Ledger (`🏆 LEDGER`):** Post-escape breakdown of each player's stats and 1986 survivor titles, plus a persistent speedrun leaderboard on the main menu.
 
-## Automatic Itch.io Deployment (Optional)
-This repository includes `.github/workflows/deploy-itch.yml`. To enable automatic publishing to Itch.io on every push:
-1. Go to your [Itch.io API Keys settings](https://itch.io/user/settings/api-keys) and generate an API key.
-2. In this GitHub repository, go to **Settings → Secrets and variables → Actions** and add:
-   - Secret `BUTLER_API_KEY`: Your Itch.io API key
-   - Variable `ITCH_USER`: Your Itch.io username
-   - Variable `ITCH_GAME`: Your Itch.io game slug (e.g. `akumu`)
+- **1–4 Player Co-op Multiplayer:** Host a **Public Party** (listed live in the Reception Lounge browser) or a **Private Party** with a 4-letter room code, Ready check, Host transfer, Kick controls, and full shared puzzle, door, room-advancement, and escape synchronization.
+- **Normal & Nightmare Modes:**
+  - **Normal Mode:** Escape the handcrafted 1986 hotel rooms — Bedroom, Storage Room, Ventilation Shaft, Laundry Room, and Basement.
+  - **Nightmare Mode:** Randomized Room 01 code, flickering lights, and a **Procedural 4–6 Room Twisting Nightmare Wing** drawing from **10 distinct 1986 analog horror puzzles** (PBX Switchboard, Microfiche Reader, Reel-to-Reel Tape Calibrator, Boiler Manifold, Darkroom Enlarger, Rotary Intercom, Auxiliary Breaker Panel, Shortwave Numbers Radio, Ceramic Fuse Carousel, and Punch-Card Verifier).
+- **3D Character Customization:** 360° free-spin studio preview with 9 Coats, 11 Headgear options, 6 Eye Glows, and 5 Neckwear items (including unlockables for first escape, Co-op escape, sub-3:00 speedrun, and Nightmare escape), plus **Custom GitHub `.glb` 3D Avatars** in Private Parties.
+- **Global Speedrun Leaderboard:** Separate **Solo** and **Co-op Squads** global rankings with room-by-room Gold Splits, Personal Best banners, and an optional live Speedrun Timer HUD.
+- **Shared Evidence Clipboard (`TAB`):** Clean drawable and writable 1986 paper sheet synced across your squad alongside auto-pinned vintage clue slips.
+- **1986 Walkie-Talkie Voice Chat (`M` / `V`):** Cross-browser proximity voice chat (PC & iPad/mobile) with Open Mic and Push-to-Talk modes.
+- **3D Item Pass & Swap (`G`) & Emotes (`B`):** Toss or swap keys, hammers, wrenches, crates, and coffee cups with teammates, and use 3D emotes with off-screen teammate pings.
+- **Playable on Desktop & Touch Devices:** Full mouse/keyboard support with pointer lock + sprint (`Shift`), plus responsive touch controls and GPU-accelerated full-screen 1986 flashlight loading screen.
+
+---
+
+## Controls
+
+| Action | Key / Input |
+| :--- | :--- |
+| Move | `W` `A` `S` `D` / Touch Joystick |
+| Sprint | Hold `Shift` / Full-Tilt Joystick |
+| Look | Mouse / Touch Drag |
+| Interact | `E` / Left-Click / Tap `INTERACT` |
+| Pass / Drop Item | `G` |
+| Shared Notes / Clipboard | `TAB` |
+| Emotes & Pings | `B` (or `1`–`4`) |
+| Voice Chat (Walkie-Talkie) | `M` (Toggle) / Hold `V` (PTT) |
+| Text Chat | `Enter` |
+| Pause / Report | `Esc` |
+
+---
+
+## Repository Files
+
+- `AKUMU.html` / `index.html` — Full standalone game (served via GitHub Pages).
+- `demo.html` — Standalone Demo version.
