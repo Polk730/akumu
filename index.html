@@ -4762,7 +4762,7 @@ setInterval(()=>{
   if(b2&&b2.id!==b1.id)setTimeout(()=>{ct==="playing"&&botSay(b2,pair[1],"nod")},2400+Math.random()*1200);
  }
 },3000);
-const walkieState={muted:!0,pttDown:!1,transmitting:!1,stream:null,nodes:new Map,asking:!1};
+const walkieState={muted:!1,pttDown:!1,transmitting:!1,stream:null,nodes:new Map,asking:!1};
 function playWalkieSquelch(open=!0,vol=1){
  const a=xt?.ctx;if(!a)return;
  const now=a.currentTime,dur=open?.065:.085;
@@ -4799,7 +4799,7 @@ function updateWalkieUI(){
    for(const tr of st.getAudioTracks())tr.enabled=walkieState.transmitting;
    startMqttVoiceCapture(st);
    nq("Walkie-Talkie connected — teammates can hear you.");
-  }).catch(()=>{walkieState.asking=!1,nq("Microphone permission denied — enable mic in browser settings.");});
+  }).catch(err=>{walkieState.asking=!1;if(err?.name==="NotAllowedError"&&!walkieState._retried){walkieState._retried=!0;const retry=()=>{!walkieState.stream&&updateWalkieUI()};window.addEventListener("pointerdown",retry,{once:!0}),window.addEventListener("keydown",retry,{once:!0})}else nq("Microphone permission denied — enable mic in browser settings.");});
  }
 }
 let _voiceCapNode=null,_voiceCapSrc=null;
