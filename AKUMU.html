@@ -5594,13 +5594,13 @@ async function parseGlbToGroup(buf){
  const compArr={5120:Int8Array,5121:Uint8Array,5122:Int16Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array};
  const getAcc=idx=>{
   const a=json.accessors[idx],Ctor=compArr[a.componentType]||Float32Array,n=compCt[a.type]||1,bpe=Ctor.BYTES_PER_ELEMENT,norm=!!a.normalized;
-  if(a.bufferView==null||!bin)return{arr:new Ctor(a.count*n),n,norm};
+  if(a.bufferView==null||!bin)return{arr:new Ctor(a.count*n),n,norm,count:a.count};
   const bv=json.bufferViews[a.bufferView],start=bin.byteOffset+(bv.byteOffset||0)+(a.byteOffset||0),stride=bv.byteStride||0;
-  if((!stride||stride===n*bpe)&&start%bpe===0)return{arr:new Ctor(bin.buffer,start,a.count*n),n,norm};
+  if((!stride||stride===n*bpe)&&start%bpe===0)return{arr:new Ctor(bin.buffer,start,a.count*n),n,norm,count:a.count};
   const out=new Ctor(a.count*n),elemBytes=n*bpe,step=stride||elemBytes;
   const tmp=new Uint8Array(out.buffer),srcU8=new Uint8Array(bin.buffer);
   for(let i=0;i<a.count;i++)tmp.set(srcU8.subarray(start+i*step,start+i*step+elemBytes),i*elemBytes);
-  return{arr:out,n,norm};
+  return{arr:out,n,norm,count:a.count};
  };
  const decodeImg=async(blob)=>{
   try{
@@ -5617,21 +5617,29 @@ async function parseGlbToGroup(buf){
   }
  };
  const texCache=[];
- if(json.images&&bin){
+ if(json.images){
   for(let i=0;i<json.images.length;i++){
    const im=json.images[i];
-   if(im.bufferView!=null){
+   let blob=null;
+   if(im.bufferView!=null&&bin){
     const bv=json.bufferViews[im.bufferView],slice=bin.slice(bv.byteOffset||0,(bv.byteOffset||0)+bv.byteLength);
-    const cv=await decodeImg(new Blob([slice],{type:im.mimeType||"image/png"}));
+    blob=new Blob([slice],{type:im.mimeType||"image/png"});
+   }else if(im.uri?.startsWith("data:")){
+    try{const r=await fetch(im.uri);blob=await r.blob()}catch{}
+   }
+   if(blob){
+    const cv=await decodeImg(blob);
     if(cv){const tx=new DA(cv);tx.flipY=!1,tx.wrapS=tx.wrapT=1e3,tx.colorSpace=bA,texCache[i]=tx}
    }
   }
  }
  const mats=(json.materials||[]).map(m=>{
-  const pbr=m.pbrMetallicRoughness||{},cf=pbr.baseColorFactor||[1,1,1,1];
+  const pbr=m.pbrMetallicRoughness||{},sg=m.extensions?.KHR_materials_pbrSpecularGlossiness||{};
+  const cf=pbr.baseColorFactor||sg.diffuseFactor||[1,1,1,1];
   const opts={color:new ZA(cf[0],cf[1],cf[2]),roughness:pbr.roughnessFactor??.82,metalness:Math.min(.65,pbr.metallicFactor??.1),side:2};
-  if(pbr.baseColorTexture&&json.textures?.[pbr.baseColorTexture.index]){
-   const src=json.textures[pbr.baseColorTexture.index].source;
+  const texRef=pbr.baseColorTexture||sg.diffuseTexture;
+  if(texRef&&json.textures?.[texRef.index]){
+   const src=json.textures[texRef.index].source;
    if(texCache[src])opts.map=texCache[src];
   }
   if(m.alphaMode==="BLEND"||cf[3]<.99)opts.transparent=!0,opts.opacity=cf[3];
@@ -5645,14 +5653,32 @@ async function parseGlbToGroup(buf){
   for(const pr of mesh.primitives||[]){
    if(pr.extensions?.KHR_draco_mesh_compression)throw new Error("Draco-compressed .glb not supported — re-export without Draco compression.");
    if(pr.attributes?.POSITION==null)continue;
+   const mode=pr.mode==null?4:pr.mode;
+   if(mode<4)continue; // skip points/lines
    const geo=new Aa,pos=getAcc(pr.attributes.POSITION);
    geo.setAttribute("position",new za(pos.arr,3,pos.norm));
    if(pr.attributes.NORMAL!=null){const nm=getAcc(pr.attributes.NORMAL);geo.setAttribute("normal",new za(nm.arr,3,nm.norm))}
    if(pr.attributes.TEXCOORD_0!=null){const uv=getAcc(pr.attributes.TEXCOORD_0);geo.setAttribute("uv",new za(uv.arr,2,uv.norm))}
-   if(pr.indices!=null){const ind=getAcc(pr.indices);geo.setIndex(new za(ind.arr,1))}
+   let hasVC=!1;
+   if(pr.attributes.COLOR_0!=null){const vc=getAcc(pr.attributes.COLOR_0);geo.setAttribute("color",new za(vc.arr,vc.n,vc.norm));hasVC=!0}
+   let idxArr=null;
+   if(pr.indices!=null){
+    const ind=getAcc(pr.indices);
+    idxArr=ind.arr instanceof Uint8Array?Uint16Array.from(ind.arr):ind.arr;
+   }
+   if(mode===5||mode===6){
+    const srcIdx=idxArr||Array.from({length:pos.count},(_,k)=>k);
+    const tri=[];
+    if(mode===5){for(let k=0;k<srcIdx.length-2;k++){if(k%2===0)tri.push(srcIdx[k],srcIdx[k+1],srcIdx[k+2]);else tri.push(srcIdx[k+1],srcIdx[k],srcIdx[k+2])}}
+    else{for(let k=1;k<srcIdx.length-1;k++)tri.push(srcIdx[0],srcIdx[k],srcIdx[k+1])}
+    idxArr=new Uint32Array(tri);
+   }
+   if(idxArr)geo.setIndex(new za(idxArr,1));
    pr.attributes.NORMAL==null&&geo.computeVertexNormals();
    geo.computeBoundingBox();
-   const m=new St(geo,pr.material!=null&&mats[pr.material]?mats[pr.material]:defMat);
+   let mat=pr.material!=null&&mats[pr.material]?mats[pr.material]:defMat;
+   if(hasVC&&!mat.vertexColors){mat=mat.clone();mat.vertexColors=!0}
+   const m=new St(geo,mat);
    m.castShadow=m.receiveShadow=!0,mg.add(m),meshCount++;
   }
   return mg;
