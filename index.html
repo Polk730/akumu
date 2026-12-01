@@ -6147,7 +6147,7 @@ function openNmPuzzle(id){
  def.render(stObj.state,body,status,onSolve,onSync);
  f("nm-puzzle-modal").hidden=!1;
 }
-f("nmp-close")?.addEventListener("click",()=>{window._nmOpenId="",f("nm-puzzle-modal").hidden=!0,ct==="playing"&&!pa&&!$A&&qa.requestPointerLock?.()});
+f("nmp-close")?.addEventListener("click",()=>{clearInterval(window._drDevInt),window._nmOpenId="",f("nm-puzzle-modal").hidden=!0,ct==="playing"&&!pa&&!$A&&qa.requestPointerLock?.()});
 window._nmApplyRemotePuzzle=(id,state,solved,who)=>{
  const w=window._nmWing;if(!w||!w.stations[id])return;
  Object.assign(w.stations[id].state,state||{});
@@ -6264,16 +6264,24 @@ function buildNightmareWing(){
  const lampGlassMat=new Lt({color:16445648,emissive:16113340,emissiveIntensity:1.15,roughness:.3});
  const hemi=new Dp(13683640,3421748,.74);grp.add(hemi);
 
- // Generate a twisting L-turn / zig-zag grid path of 4-6 rooms (cell size 5.6m)
+ // Generate a strictly self-avoiding twisting L-turn path of 4-6 rooms (zero touching non-adjacent cells)
  const CELL=5.6,H=3.15,Z0=40;
  const cells=[{gx:0,gz:0}];
  const occupied=new Set(["0,0"]);
+ const touchesOther=(gx,gz,prev)=>{
+  for(const[dx,dz]of[[0,1],[0,-1],[1,0],[-1,0]]){
+   const nx=gx+dx,nz=gz+dz;
+   if(nx===prev.gx&&nz===prev.gz)continue;
+   if(occupied.has(nx+","+nz))return!0;
+  }
+  return!1;
+ };
  let turned=!1;
  for(let r=1;r<roomCount;r++){
   const prev=cells[r-1];
   const dirs=[[0,1],[1,0],[-1,0]];
-  // Encourage at least one 90-degree turn so it's never just a flat tube
-  const candidates=dirs.map(([dx,dz])=>({gx:prev.gx+dx,gz:prev.gz+dz,dx,dz})).filter(c=>!occupied.has(c.gx+","+c.gz)&&Math.abs(c.gx)<=2);
+  const candidates=dirs.map(([dx,dz])=>({gx:prev.gx+dx,gz:prev.gz+dz,dx,dz}))
+   .filter(c=>!occupied.has(c.gx+","+c.gz)&&Math.abs(c.gx)<=2&&!touchesOther(c.gx,c.gz,prev));
   let pick=null;
   if(!turned&&r>=2){
    const sideC=candidates.filter(c=>c.dx!==0);
@@ -6439,25 +6447,31 @@ function buildNightmareWing(){
    grp.add(pipe);
   }
 
-  // Place puzzle station on a closed side wall (W or E preferred, else N/S)
+  // Place puzzle station strictly on a CLOSED wall (W, E, N, or S) so it NEVER blocks a doorway!
   if(r<activeIds.length){
    const pid=activeIds[r],def=window.AKUMU_PUZZLES[pid];
-   const side=!hasW?-1:!hasE?1:(r%2===0?-1:1);
-   const px=cx+side*(CELL/2-.56),faceX=-side;
-   const desk=new St(new SA(.84,.95,1.38),propMat);desk.position.set(px,.475,cz),desk.receiveShadow=!0,grp.add(desk);
+   const wallChoice=!hasW?"W":!hasE?"E":!hasN?"N":"S";
+   const stGrp=new Qt;
+   if(wallChoice==="W"){stGrp.position.set(cx-(CELL/2-.56),0,cz);stGrp.rotation.y=0}
+   else if(wallChoice==="E"){stGrp.position.set(cx+(CELL/2-.56),0,cz);stGrp.rotation.y=Math.PI}
+   else if(wallChoice==="N"){stGrp.position.set(cx,0,cz-(CELL/2-.56));stGrp.rotation.y=-Math.PI/2}
+   else{stGrp.position.set(cx,0,cz+(CELL/2-.56));stGrp.rotation.y=Math.PI/2}
+   grp.add(stGrp);
+   const desk=new St(new SA(.84,.95,1.38),propMat);desk.position.set(0,.475,0),desk.receiveShadow=!0,stGrp.add(desk);
    const ledMat=new Lt({color:13382451,emissive:11141120,emissiveIntensity:1.05,roughness:.35});
-   const led=new St(new SA(.14,.14,.14),ledMat);led.position.set(px,1.06,cz+.56),grp.add(led);
-   // Vertical conduit rising from station into ceiling conduit
-   const vPipe=new St(new dA(.032,.032,H-.95,8),metalMat);vPipe.position.set(px+side*.34,(H+.95)/2,cz),grp.add(vPipe);
-   const glowCable=new St(new dA(.016,.016,H-.95,6),ledMat);glowCable.position.set(px+side*.28,(H+.95)/2,cz+.08),grp.add(glowCable);
-   // In-world 1986 maintenance instruction plaque mounted on wall right above desk
+   const led=new St(new SA(.14,.14,.14),ledMat);led.position.set(0,1.06,.56),stGrp.add(led);
+   const vPipe=new St(new dA(.032,.032,H-.95,8),metalMat);vPipe.position.set(-.34,(H+.95)/2,0),stGrp.add(vPipe);
+   const glowCable=new St(new dA(.016,.016,H-.95,6),ledMat);glowCable.position.set(-.28,(H+.95)/2,.08),stGrp.add(glowCable);
    const cardMat=_nmPlaqueMat(plaqueCopy[pid]||[def.title,"STABILIZE STATION"]);
-   const card=new St(new SA(.02,.52,.98),cardMat);card.position.set(cx+side*(CELL/2-.09),1.82,cz),grp.add(card);
-   addProp(pid,px,cz,faceX);
+   const card=new St(new SA(.02,.52,.98),cardMat);card.position.set(-.47,1.82,0),stGrp.add(card);
+   // Add 3D prop inside stGrp facing +X (local inward)
+   const propWrap=new Qt;stGrp.add(propWrap);
+   const _origAdd=grp.add.bind(grp);grp.add=o=>propWrap.add(o);addProp(pid,0,0,1);grp.add=_origAdd;
    desk.userData.nmStationId=pid,led.userData.nmStationId=pid;
    targets.push(desk,led);
-   boxes.push({minX:px-.46,maxX:px+.46,minZ:cz-.72,maxZ:cz+.72});
-   stations[pid]={id:pid,state:def.init(rng),ledMat,pos:{x:px,z:cz}};botWps.push({x:cx,z:cz,lx:px,lz:cz,label:def.title});
+   const sx=stGrp.position.x,sz=stGrp.position.z,isNS=wallChoice==="N"||wallChoice==="S";
+   boxes.push({minX:sx-(isNS?.72:.46),maxX:sx+(isNS?.72:.46),minZ:sz-(isNS?.46:.72),maxZ:sz+(isNS?.46:.72)});
+   stations[pid]={id:pid,state:def.init(rng),ledMat,pos:{x:sx,z:sz}};botWps.push({x:cx,z:cz,lx:sx,lz:sz,label:def.title});
   }
  }
 
