@@ -6478,6 +6478,14 @@ function buildNightmareWing(){
  const lampGlassMat=new Lt({color:16577492,emissive:16113340,emissiveIntensity:1.25,roughness:.28});
  const sconceGlassMat=new Lt({color:16574916,emissive:15583354,emissiveIntensity:1.1,roughness:.35});
  const hemi=new Dp(13946796,3553334,.78);grp.add(hemi);
+ const wallMatInd=new Lt({color:6186588,map:plasterT.color,normalMap:plasterT.normal,normalScale:new Ut(.22,.22),roughness:.94});
+ const wallMatRed=new Lt({color:5715772,map:wpTex,bumpMap:wpTex,bumpScale:.01,roughness:.9});
+ const floorMatStone=new Lt({color:2698026,map:plasterT.color,normalMap:plasterT.normal,normalScale:new Ut(.2,.2),roughness:.92});
+ const _roomThemes=[
+  {name:"HOTEL PARLOR",wall:wallMat,floor:floorMat,carpet:!0,light:16113340,int:17},
+  {name:"SUB-SERVICE ANNEX",wall:wallMatInd,floor:floorMatStone,carpet:!1,light:13888464,int:16.5},
+  {name:"CRIMSON UTILITY",wall:wallMatRed,floor:floorMat,carpet:!0,light:15763060,int:16}
+ ];
 
  // Strictly self-avoiding twisting L-turn path of 4-6 rooms (zero touching non-adjacent cells)
  const CELL=5.6,H=3.15,Z0=40;
@@ -6498,7 +6506,10 @@ function buildNightmareWing(){
   const candidates=dirs.map(([dx,dz])=>({gx:prev.gx+dx,gz:prev.gz+dz,dx,dz}))
    .filter(c=>!occupied.has(c.gx+","+c.gz)&&Math.abs(c.gx)<=2&&!touchesOther(c.gx,c.gz,prev));
   let pick=null;
-  if(!turned&&r>=2){
+  if(!turned&&r===1&&rng()<.68){
+   const sideC=candidates.filter(c=>c.dx!==0);
+   if(sideC.length)pick=sideC[Math.floor(rng()*sideC.length)],turned=!0;
+  }else if(!turned&&r>=2){
    const sideC=candidates.filter(c=>c.dx!==0);
    if(sideC.length)pick=sideC[Math.floor(rng()*sideC.length)],turned=!0;
   }
@@ -6513,11 +6524,11 @@ function buildNightmareWing(){
  const stations={},targets=[],boxes=[],statusBulbs=[],flickerLights=[],botWps=[];
 
  // Flush inward-facing solid wall with crown molding, chair rail, wainscoting, baseboard & corner pilasters
- const buildSolidWall=(cx,cz,side)=>{
+ const buildSolidWall=(cx,cz,side,wMat=wallMat)=>{
   const isX=side==="W"||side==="E",sgn=(side==="E"||side==="S")?1:-1;
   const wx=isX?cx+sgn*(CELL/2):cx,wz=isX?cz:cz+sgn*(CELL/2);
   const wLen=CELL-.14,inOff=-sgn*.075,yOff=isX?.0015:0;
-  const wall=new St(new SA(isX?.14:wLen,H,isX?wLen:.14),wallMat);
+  const wall=new St(new SA(isX?.14:wLen,H,isX?wLen:.14),wMat);
   wall.position.set(wx,H/2,wz),wall.receiveShadow=!0,grp.add(wall);
   const wn=new St(new SA(isX?.03:wLen,1.02,isX?wLen:.03),wainMat);
   wn.position.set(isX?wx+inOff:wx,.51+yOff,isX?wz:wz+inOff),grp.add(wn);
@@ -6642,31 +6653,33 @@ function buildNightmareWing(){
   minX=Math.min(minX,cx-CELL/2+.34);maxX=Math.max(maxX,cx+CELL/2-.34);
   minZ=Math.min(minZ,cz-CELL/2+.34);maxZ=Math.max(maxZ,cz+CELL/2-.34);
 
-  // Floor, ceiling, continuous carpet runner along path + ceiling beams
-  const fl=new St(new SA(CELL,.12,CELL),floorMat);fl.position.set(cx,-.06,cz),fl.receiveShadow=!0,grp.add(fl);
-  const cpCenter=new St(new SA(2.1,.014,2.1),carpetMat);cpCenter.position.set(cx,.007,cz),cpCenter.receiveShadow=!0,grp.add(cpCenter);
+  const th=_roomThemes[Math.floor(rng()*_roomThemes.length)];
+  // Floor, ceiling, optional carpet runner + ceiling beams driven by this room's random theme
+  const fl=new St(new SA(CELL,.12,CELL),th.floor);fl.position.set(cx,-.06,cz),fl.receiveShadow=!0,grp.add(fl);
+  if(th.carpet){const cpCenter=new St(new SA(2.1,.014,2.1),carpetMat);cpCenter.position.set(cx,.007,cz),cpCenter.receiveShadow=!0,grp.add(cpCenter)}
   const cl=new St(new SA(CELL,.12,CELL),ceilMat);cl.position.set(cx,H+.06,cz),grp.add(cl);
   for(const bz of[-1.7,1.7]){const bm=new St(new SA(CELL-.16,.12,.14),trimMat);bm.position.set(cx,H-.06,cz+bz),grp.add(bm)}
 
   const hasN=cellMap.has(c.gx+","+(c.gz-1)),hasS=cellMap.has(c.gx+","+(c.gz+1));
   const hasW=cellMap.has((c.gx-1)+","+c.gz),hasE=cellMap.has((c.gx+1)+","+c.gz);
-  // Continuous carpet extensions toward every connected neighbor doorway
-  if(hasN){const cn=new St(new SA(1.6,.014,1.8),carpetMat);cn.position.set(cx,.007,cz-1.9),grp.add(cn)}
-  if(hasS){const cs=new St(new SA(1.6,.014,1.8),carpetMat);cs.position.set(cx,.007,cz+1.9),grp.add(cs)}
-  if(hasW){const cw=new St(new SA(1.8,.014,1.6),carpetMat);cw.position.set(cx-1.9,.007,cz),grp.add(cw)}
-  if(hasE){const ce=new St(new SA(1.8,.014,1.6),carpetMat);ce.position.set(cx+1.9,.007,cz),grp.add(ce)}
+  if(th.carpet){
+   if(hasN){const cn=new St(new SA(1.6,.014,1.8),carpetMat);cn.position.set(cx,.007,cz-1.9),grp.add(cn)}
+   if(hasS){const cs=new St(new SA(1.6,.014,1.8),carpetMat);cs.position.set(cx,.007,cz+1.9),grp.add(cs)}
+   if(hasW){const cw=new St(new SA(1.8,.014,1.6),carpetMat);cw.position.set(cx-1.9,.007,cz),grp.add(cw)}
+   if(hasE){const ce=new St(new SA(1.8,.014,1.6),carpetMat);ce.position.set(cx+1.9,.007,cz),grp.add(ce)}
+  }
 
-  if(!hasN)buildSolidWall(cx,cz,"N");
-  if(!hasS)buildSolidWall(cx,cz,"S");
-  if(!hasW)buildSolidWall(cx,cz,"W");
-  if(!hasE)buildSolidWall(cx,cz,"E");
+  if(!hasN)buildSolidWall(cx,cz,"N",th.wall);
+  if(!hasS)buildSolidWall(cx,cz,"S",th.wall);
+  if(!hasW)buildSolidWall(cx,cz,"W",th.wall);
+  if(!hasE)buildSolidWall(cx,cz,"E",th.wall);
   if(r>0)buildDoorPartition(cells[r-1],c,r+1);
 
-  // Overhead frosted-glass fixture + warm PointLight
+  // Overhead frosted-glass fixture + themed PointLight
   const fixRim=new St(new dA(.28,.28,.04,16),brassMat);fixRim.position.set(cx,H-.02,cz),grp.add(fixRim);
   const fix=new St(new dA(.21,.24,.09,16),lampGlassMat);fix.position.set(cx,H-.055,cz),grp.add(fix);
-  const ptBase=r===roomCount-1?15:17;
-  const pt=new ya(r===roomCount-1?15772500:16113340,ptBase,15,1.55);pt.position.set(cx,H-.3,cz),grp.add(pt);
+  const ptBase=r===roomCount-1?15.5:th.int;
+  const pt=new ya(r===roomCount-1?15772500:th.light,ptBase,15,1.55);pt.position.set(cx,H-.3,cz),grp.add(pt);
   if(r>0&&(r===2||rng()<.32))flickerLights.push({light:pt,base:ptBase,spd:5+rng()*7,ph:rng()*6.28});
 
   // Ceiling conduit pipe linking room-to-room toward the Exit Bulkhead
@@ -6781,8 +6794,10 @@ function buildNightmareWing(){
  const dustMat=new E1({color:15259066,size:.028,transparent:!0,opacity:.36,depthWrite:!1});
  const dustPts=new EU(dustGeo,dustMat);grp.add(dustPts);
 
+ const _c1=cells[1]||{gx:0,gz:1};
+ const startYaw=_c1.gx>0?-Math.PI/2:_c1.gx<0?Math.PI/2:Math.PI;
  window._nmWing={
-  seed,root:grp,stations,targets,exitLedMat,roomCount,flickerLights,botWps,dustPts,
+  seed,root:grp,stations,targets,exitLedMat,roomCount,flickerLights,botWps,dustPts,startYaw,
   space:{root:grp,boxes,bounds:{minX,maxX,minZ,maxZ},bedroom:!1}
  };
  return window._nmWing;
@@ -6792,7 +6807,7 @@ function enterNightmareWing(fromRemote=!1){
  const w=buildNightmareWing();
  w.root.visible=!0;
  Tt=NM_WING,eA=null;
- gt.position.set(0,1.65,38.3),la=Math.PI,ea=0;
+ gt.position.set(0,1.65,38.3),la=w.startYaw??Math.PI,ea=0;
  fA.fog.color.set(1317404),fA.fog.density=.015;
  f("room-label").innerHTML=`<span>NM</span> NIGHTMARE WING (${w.roomCount} ROOMS)`;
  ft.shadowMap.needsUpdate=!0;
