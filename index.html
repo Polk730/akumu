@@ -6526,8 +6526,10 @@ function buildNightmareWing(){
   occupied.add(pick.gx+","+pick.gz);
   cells.push({gx:pick.gx,gz:pick.gz});
  }
- const subStart=Math.max(2,Math.floor(roomCount/2));
- const cellY=i=>i>=subStart?-1.35:0;
+ const elevProfile=Math.floor(rng()*4); // 0: early drop, 1: mid drop, 2: double drop (-1.2 -> -2.4), 3: upper floor only
+ const drop1=elevProfile===0?1:elevProfile===1?Math.min(roomCount-1,2+Math.floor(rng()*2)):elevProfile===2?1:99;
+ const drop2=elevProfile===2?Math.min(roomCount-1,3):99;
+ const cellY=i=>(i>=drop2?-2.4:i>=drop1?-1.25:0);
  const cellPos=c=>({x:c.gx*CELL,z:Z0+c.gz*CELL});
  const stairLinks=[];
  const cellMap=new Map;cells.forEach((c,i)=>cellMap.set(c.gx+","+c.gz,i));
