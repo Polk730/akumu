@@ -6514,6 +6514,94 @@ window.AKUMU_PUZZLES={
   }
  }
 };
+
+(function _registerBatch30Puzzles(){
+ const _addDial=(id,title,sub,unit,min,max,step=1)=>{
+  window.AKUMU_PUZZLES[id]={
+   id,title,sub,
+   init(rng){const steps=Math.max(2,Math.floor((max-min)/step));const t=min+Math.floor(rng()*steps)*step;const start=min+((t-min+Math.floor(steps/2)*step)%(steps*step));return{target:t,val:start,solved:!1}},
+   render(st,body,status,onSolve,onSync){
+    const draw=()=>{
+     const err=Math.abs(st.val-st.target),ok=err<=step;
+     body.innerHTML=`<div style="padding:10px;background:#080b0a;border:1px solid #9a9e8b33;margin-bottom:10px;display:flex;justify-content:space-between"><span>CURRENT: <strong style="color:${ok?"#88e09b":"#ebd79a"}">${st.val}${unit}</strong></span><span>TARGET: <strong style="color:#ebd79a">${st.target}${unit}</strong></span></div><div class="nmp-row"><span>ADJUST</span><input id="d30-r" type="range" min="${min}" max="${max}" step="${step}" value="${st.val}"><button id="d30-ok" class="nmp-btn${ok?" on":""}" type="button">LOCK</button></div>`;
+     body.querySelector("#d30-r").oninput=e=>{st.val=Number(e.target.value),_nmTone(280+((st.val-min)/Math.max(1,max-min))*420,.04,"sine",.03),draw(),onSync()};
+     body.querySelector("#d30-ok").onclick=()=>{if(st.solved)return;if(Math.abs(st.val-st.target)<=step){st.solved=!0,_nmTone(780,.22,"sine",.06),status.textContent=`${title} LOCKED AT ${st.target}${unit}.`,status.className="nmp-status",onSolve()}else{_nmTone(120,.14,"sawtooth",.05),status.textContent=`Match ${st.target}${unit} before locking.`,status.className="nmp-status err"}draw(),onSync()};
+    };
+    draw();
+   }
+  };
+ };
+ const _addToggle=(id,title,sub,labels)=>{
+  window.AKUMU_PUZZLES[id]={
+   id,title,sub,
+   init(rng){const tgt=labels.map(()=>rng()<.5);if(!tgt.some(Boolean))tgt[0]=!0;return{tgt,cur:labels.map(()=>!1),solved:!1}},
+   render(st,body,status,onSolve,onSync){
+    const draw=()=>{
+     body.innerHTML=`<div style="padding:8px 10px;background:#080b0a;border:1px solid #9a9e8b33;margin-bottom:10px;font-size:10px;color:#a59e8a">REQUIRED ON: <strong style="color:#ebd79a">${labels.filter((_,i)=>st.tgt[i]).join(" · ")}</strong></div><div class="nmp-grid4">${labels.map((lb,i)=>`<button type="button" class="nmp-btn${st.cur[i]?" on":""}" data-tg="${i}">${lb}<br>${st.cur[i]?"ON":"OFF"}</button>`).join("")}</div>`;
+     body.querySelectorAll("[data-tg]").forEach(b=>b.onclick=()=>{if(st.solved)return;const i=Number(b.dataset.tg);st.cur[i]=!st.cur[i],_nmTone(st.cur[i]?460:240,.06,"triangle",.04);if(st.cur.every((v,k)=>v===st.tgt[k])){st.solved=!0,_nmTone(800,.22,"sine",.06),status.textContent=`${title} STABILIZED.`,status.className="nmp-status",onSolve()}draw(),onSync()});
+    };
+    draw();
+   }
+  };
+ };
+ const _addSeq=(id,title,sub,items)=>{
+  window.AKUMU_PUZZLES[id]={
+   id,title,sub,
+   init(rng){const seq=[];for(let i=0;i<4;i++)seq.push(items[Math.floor(rng()*items.length)]);return{seq,got:[],solved:!1}},
+   render(st,body,status,onSolve,onSync){
+    const draw=()=>{
+     body.innerHTML=`<div style="padding:10px;background:#080b0a;border:1px solid #9a9e8b33;margin-bottom:10px;font-size:11px"><div>ORDER: <strong style="color:#ebd79a">${st.seq.join(" -> ")}</strong></div><div style="margin-top:5px">INPUT: <strong style="color:${st.solved?"#88e09b":"#f4eedb"}">${st.got.join(" -> ")||"..."}</strong></div></div><div class="nmp-grid4">${items.map((it,i)=>`<button type="button" class="nmp-jack" data-sq="${it}">${it}</button>`).join("")}</div>`;
+     body.querySelectorAll("[data-sq]").forEach(b=>b.onclick=()=>{if(st.solved)return;const k=b.dataset.sq;_nmTone(320+items.indexOf(k)*95,.07,"sine",.045);if(k===st.seq[st.got.length]){st.got.push(k);if(st.got.length===st.seq.length){st.solved=!0,_nmTone(820,.22,"sine",.06),status.textContent=`${title} VERIFIED.`,status.className="nmp-status",onSolve()}}else{_nmTone(115,.16,"sawtooth",.05),st.got=[],status.textContent="Wrong order — reset.",status.className="nmp-status err"}draw(),onSync()});
+    };
+    draw();
+   }
+  };
+ };
+ const _addSort=(id,title,sub,items)=>{
+  window.AKUMU_PUZZLES[id]={
+   id,title,sub,
+   init(rng){const cur=[...items];for(let i=cur.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[cur[i],cur[j]]=[cur[j],cur[i]]}if(cur.every((v,k)=>v===items[k]))[cur[0],cur[1]]=[cur[1],cur[0]];return{tgt:items,cur,sel:-1,solved:!1}},
+   render(st,body,status,onSolve,onSync){
+    const draw=()=>{
+     body.innerHTML=`<div style="padding:8px 10px;background:#080b0a;border:1px solid #9a9e8b33;margin-bottom:10px;font-size:10px;color:#a59e8a">TARGET ORDER: <strong style="color:#ebd79a">${st.tgt.join(" · ")}</strong></div><div class="nmp-grid4">${st.cur.map((v,i)=>`<button type="button" class="nmp-jack${st.sel===i?" sel":v===st.tgt[i]?" ok":""}" data-sr="${i}">${v}</button>`).join("")}</div>`;
+     body.querySelectorAll("[data-sr]").forEach(b=>b.onclick=()=>{if(st.solved)return;const i=Number(b.dataset.sr);if(st.sel===-1){st.sel=i,_nmTone(360,.05),draw();return}if(st.sel===i){st.sel=-1,draw();return}[st.cur[st.sel],st.cur[i]]=[st.cur[i],st.cur[st.sel]];st.sel=-1;if(st.cur.every((v,k)=>v===st.tgt[k])){st.solved=!0,_nmTone(820,.22,"sine",.06),status.textContent=`${title} ALIGNED.`,status.className="nmp-status",onSolve()}else _nmTone(440,.06,"triangle",.04);draw(),onSync()});
+    };
+    draw();
+   }
+  };
+ };
+ // 30 Brand-New 1986 Analog Horror Puzzles (total pool = 50!)
+ _addDial("oscilloscope_sync","OSCILLOSCOPE WAVE SYNC","Tune frequency until it matches the target Hz and click LOCK."," Hz",20,120,5);
+ _addDial("gramophone_rpm","1986 GRAMOPHONE RPM","Adjust turntable pitch to match the target RPM and click LOCK."," RPM",33,78,3);
+ _addDial("sonar_depth","CISTERN SONAR DEPTH","Dial the depth gauge to match the target meters and click LOCK."," m",10,90,5);
+ _addDial("steam_bleeder","STEAM BLEEDER VALVE","Set bleed pressure to the target kPa and click LOCK."," kPa",15,85,5);
+ _addDial("winch_tension","ELEVATOR WINCH TENSION","Trim cable tension to match target kg and click LOCK."," kg",40,140,5);
+ _addDial("barometer_set","1986 BAROMETER CALIBRATION","Match atmospheric pressure to target hPa and click LOCK."," hPa",980,1040,5);
+ _addDial("compass_bearing","SUB-LEVEL COMPASS BEARING","Rotate bearing dial to match target degrees and click LOCK.","°",0,345,15);
+ _addDial("mirror_angle","OPTICAL MIRROR ANGLE","Tilt laser mirror to match target degrees and click LOCK.","°",10,170,10);
+ _addToggle("capacitor_bank","CAPACITOR BANK SWITCH","Flip ON only the required capacitors listed above.",["C1","C2","C3","C4"]);
+ _addToggle("transformer_tap","TRANSFORMER COIL TAPS","Engage only the required transformer taps.",["T1","T2","T3","T4"]);
+ _addToggle("battery_bus","BACKUP BATTERY BUS","Connect only the required emergency battery cells.",["B1","B2","B3","B4"]);
+ _addToggle("relay_matrix","SIGNAL RELAY MATRIX","Switch ON only the required signal relays.",["R1","R2","R3","R4"]);
+ _addToggle("phase_inverter","AC PHASE INVERTER","Flip ON only the required phase inverters.",["P1","P2","P3","P4"]);
+ _addToggle("ground_fault","GROUND FAULT ISOLATOR","Enable only the required ground fault breakers.",["G1","G2","G3","G4"]);
+ _addToggle("fire_alarm_zone","FIRE ALARM ZONE PANEL","Arm only the required 1986 hotel zones.",["Z1","Z2","Z3","Z4"]);
+ _addToggle("uv_lamp_check","UV INSPECTION BALLAST","Power ON only the required UV lamp ballasts.",["U1","U2","U3","U4"]);
+ _addSeq("intercom_channel","HALLWAY INTERCOM CHANNELS","Press the 4 room channels in the exact sequence shown.",["CH1","CH2","CH3","CH4"]);
+ _addSeq("siren_cutoff","ALARM SIREN CUTOFF","Hit the 4 cutoff switches in the exact order shown.",["S1","S2","S3","S4"]);
+ _addSeq("room_bell_order","RECEPTION BELL SEQUENCE","Ring the 4 service bells in the exact order shown.",["201","204","207","209"]);
+ _addSeq("laundry_chute_code","LAUNDRY CHUTE LATCHES","Trigger the 4 chute latches in the exact order shown.",["L1","L2","L3","L4"]);
+ _addSeq("keycard_stripe","MAG-STRIPE ENCODER","Pulse the 4 magnetic tracks in the exact order shown.",["M1","M2","M3","M4"]);
+ _addSeq("ph_chemical_mix","CHEMICAL MIXING RATIO","Add the 4 reagents in the exact order shown.",["ACID","SALT","BASE","H2O"]);
+ _addSeq("damper_draft","FLUE DAMPER SEQUENCE","Open the 4 flue dampers in the exact order shown.",["D1","D2","D3","D4"]);
+ _addSort("tape_splice","MAGNETIC TAPE SPLICE","Swap the 4 tape reels into chronological order.",["1983","1984","1985","1986"]);
+ _addSort("gearbox_ratio","GEARBOX RATIO RACK","Swap the 4 brass gears into ascending ratio order.",["1:2","1:4","1:6","1:8"]);
+ _addSort("hydraulic_jack","HYDRAULIC LIFT PISTONS","Swap the 4 pistons into ascending order.",["P-10","P-20","P-30","P-40"]);
+ _addSort("pendulum_weight","CLOCK PENDULUM WEIGHTS","Swap the 4 brass weights from lightest to heaviest.",["1LB","2LB","3LB","4LB"]);
+ _addSort("guest_ledger_audit","GUEST LEDGER AUDIT","Swap the 4 guest slips into room number order.",["R-101","R-105","R-108","R-112"]);
+ _addSort("mail_slot_sort","FRONT DESK MAIL SLOTS","Swap the 4 letters into alphabetical pigeonholes.",["BOX A","BOX B","BOX C","BOX D"]);
+ _addSort("prism_filter","OPTICAL PRISM FILTERS","Swap the 4 glass filters into spectrum order.",["RED","GOLD","GREEN","BLUE"]);
+})();
 window._nmWing=null;
 function openNmPuzzle(id){
  const w=window._nmWing;if(!w||!w.stations[id])return;
@@ -6818,8 +6906,17 @@ function buildNightmareWing(){
   }
   const hdr=new St(new SA(isX?.16:1.92,H-2.45,isX?1.92:.16),wallMat);
   hdr.position.set(mx,2.45+(H-2.45)/2,mz),grp.add(hdr);
-  const lintel=new St(new SA(isX?.23:2.06,.095,isX?2.06:.23),trimMat);
-  lintel.position.set(mx,2.45,mz),grp.add(lintel);
+  const connStyle=Math.floor(rng()*10);
+  const cMat=connStyle===0?brassMat:connStyle===1?floorMatStone:connStyle===2?hazardMat:connStyle===3?metalMat:connStyle===5?new Lt({color:9350036,roughness:.7}):connStyle===6?new Lt({color:5715772,roughness:.9}):trimMat;
+  const lintel=new St(new SA(isX?.26:2.12,connStyle===2?.22:.11,isX?2.12:.26),cMat);
+  lintel.position.set(mx,2.46,mz),grp.add(lintel);
+  if(connStyle===0||connStyle===4||connStyle===9){
+   for(const s of[-1,1]){const col=new St(new dA(.09,.09,2.45,10),cMat);col.position.set(isX?mx+faceSgn*.14:mx+s*1.04,1.225,isX?mz+s*1.04:mz+faceSgn*.14),grp.add(col)}
+  }else if(connStyle===3){
+   for(let k=0;k<3;k++){const op2=new St(new dA(.035,.035,2.1,8),metalMat);op2.rotation.x=isX?Math.PI/2:0,op2.rotation.z=isX?0:Math.PI/2;op2.position.set(mx,2.56+k*.14,mz),grp.add(op2)}
+  }else if(connStyle===8){
+   const trs=new St(new SA(isX?.05:1.86,.32,isX?1.86:.05),new Lt({color:11259375,transparent:!0,opacity:.35,roughness:.2}));trs.position.set(mx,2.62,mz),grp.add(trs);
+  }
   const pMat=_nmPlaqueMat([`ROOM 20${roomNum}`],"#1f1a12","#f0e4c8","#d2b068");
   const plq=new St(new SA(isX?.02:.56,.22,isX?.56:.02),pMat);
   plq.position.set(isX?mx+faceSgn*.12:mx,2.7,isX?mz:mz+faceSgn*.12),grp.add(plq);
@@ -6962,11 +7059,17 @@ function buildNightmareWing(){
   const cl=new St(new SA(CELL,.12,CELL),ceilMat);cl.position.set(cx,H+.06,cz),grp.add(cl);
   const beamCount=rng()<.5?2:3;
   for(let bi=0;bi<beamCount;bi++){const bz=-1.8+(bi*(3.6/(beamCount-1)));const bm=new St(new SA(CELL-.16,.12,.14),trimMat);bm.position.set(cx,H-.06,cz+bz),grp.add(bm)}
-  if(rng()<.55){
-   for(const px of[-1,1])for(const pz of[-1,1]){
-    const pil=new St(new SA(.24,H,.24),trimMat);pil.position.set(cx+px*(CELL/2-.2),H/2,cz+pz*(CELL/2-.2)),grp.add(pil);
-   }
-  }
+  const rMod=Math.floor(rng()*10);
+  if(rMod===0){for(const px of[-1,1])for(const pz of[-1,1]){const pil=new St(new SA(.24,H-baseY,.24),trimMat);pil.position.set(cx+px*(CELL/2-.2),baseY+(H-baseY)/2,cz+pz*(CELL/2-.2)),grp.add(pil)}}
+  else if(rMod===1){for(let k=-1;k<=1;k++){const cb=new St(new dA(.016,.016,CELL-.4,6),metalMat);cb.rotation.z=Math.PI/2,cb.position.set(cx,H-.32+Math.abs(k)*.08,cz+k*1.1),grp.add(cb)}}
+  else if(rMod===2){const gr=new St(new SA(1.1,.02,1.1),metalMat);gr.position.set(cx,baseY+.012,cz),grp.add(gr)}
+  else if(rMod===3){const rb=new St(new Sa(.07,10,8),new Lt({color:15748940,emissive:14495280,emissiveIntensity:1.4}));rb.position.set(cx,H-.2,cz+1.4),grp.add(rb)}
+  else if(rMod===4){for(const bx of[-1.4,1.4]){const raf=new St(new SA(.16,.18,CELL-.2),trimMat);raf.position.set(cx+bx,H-.09,cz),grp.add(raf)}}
+  else if(rMod===5){const drn=new St(new dA(.35,.35,.02,14),metalMat);drn.position.set(cx+.8,baseY+.01,cz-.6),grp.add(drn)}
+  else if(rMod===6){const cr=new St(new SA(.55,.55,.55),propMat);cr.position.set(cx-1.9,baseY+.275,cz-1.9),grp.add(cr)}
+  else if(rMod===7){const cr=new St(new SA(.55,.55,.55),trimMat);cr.position.set(cx+1.9,baseY+.275,cz+1.9),grp.add(cr)}
+  else if(rMod===8){const sh=new St(new SA(1.4,.06,.32),trimMat);sh.position.set(cx,baseY+2.15,cz-CELL/2+.24),grp.add(sh)}
+  else if(rMod===9){const rug=new St(new SA(2.6,.012,1.6),new Lt({color:2624542,roughness:.98}));rug.position.set(cx,baseY+.008,cz),grp.add(rug)}
 
   const hasN=cellMap.has(c.gx+","+(c.gz-1)),hasS=cellMap.has(c.gx+","+(c.gz+1));
   const hasW=cellMap.has((c.gx-1)+","+c.gz),hasE=cellMap.has((c.gx+1)+","+c.gz);
