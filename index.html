@@ -6286,6 +6286,232 @@ window.AKUMU_PUZZLES={
    };
    draw();
   }
+ },
+ morse_telegraph:{
+  id:"morse_telegraph",title:"1986 MORSE TELEGRAPH KEY",sub:"Tap DOT (.) and DASH (-) to transmit the exact code shown above.",
+  init(rng){
+   const codes=["...---...",".-..-.","--..-",".-.-..","..--."];
+   return{target:codes[Math.floor(rng()*codes.length)],entered:"",solved:!1};
+  },
+  render(st,body,status,onSolve,onSync){
+   const draw=()=>{
+    body.innerHTML=`<div style="padding:10px;background:#080b0a;border:1px solid #9a9e8b33;margin-bottom:10px;font-size:12px"><div>TARGET: <strong style="color:#ebd79a;letter-spacing:.28em">${st.target}</strong></div><div style="margin-top:6px">SENT:&nbsp;&nbsp;&nbsp;<strong style="color:${st.solved?"#88e09b":"#f4eedb"};letter-spacing:.28em">${st.entered||"..."}</strong></div></div><div class="nmp-row"><button id="mt-dot" class="nmp-btn" type="button">DOT ( . )</button><button id="mt-dash" class="nmp-btn" type="button">DASH ( - )</button><button id="mt-clr" class="nmp-btn bad" type="button">CLEAR</button></div>`;
+    const push=ch=>{
+     if(st.solved)return;
+     _nmTone(ch==="."?680:520,ch==="."?.07:.18,"sine",.055);
+     st.entered+=ch;
+     if(!st.target.startsWith(st.entered)){_nmTone(110,.16,"sawtooth",.06),status.textContent="SIGNAL ERROR — KEY CLEARED.",status.className="nmp-status err",st.entered=""}
+     else if(st.entered===st.target){st.solved=!0,_nmTone(880,.22,"sine",.06),status.textContent="TRANSMISSION ACKNOWLEDGED.",status.className="nmp-status",onSolve()}
+     else status.textContent="Transmitting...",status.className="nmp-status";
+     draw(),onSync();
+    };
+    body.querySelector("#mt-dot").onclick=()=>push(".");
+    body.querySelector("#mt-dash").onclick=()=>push("-");
+    body.querySelector("#mt-clr").onclick=()=>{st.entered="",draw(),onSync()};
+   };
+   draw();
+  }
+ },
+ safe_tumbler:{
+  id:"safe_tumbler",title:"BRASS SAFE STETHOSCOPE",sub:"Slide the dial until the stethoscope spikes to CLICK!, then press LOCK PIN (3 pins).",
+  init(rng){return{pins:[15+Math.floor(rng()*25),45+Math.floor(rng()*25),75+Math.floor(rng()*20)],stage:0,dial:5,solved:!1}},
+  render(st,body,status,onSolve,onSync){
+   const draw=()=>{
+    const tgt=st.pins[Math.min(2,st.stage)],err=Math.abs(st.dial-tgt);
+    const hit=err<=3,pct=Math.max(5,100-err*4);
+    body.innerHTML=`<div style="padding:10px;background:#080b0a;border:1px solid #9a9e8b33;margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-size:10px;color:#a59e8a"><span>PIN ${Math.min(3,st.stage+1)} / 3</span><span style="color:${hit?"#88e09b":"#ebd79a"}">${hit?"CLICK! LOCK NOW":"LISTENING..."}</span></div><div style="height:10px;background:#161b18;margin-top:6px"><div style="height:100%;width:${pct}%;background:${hit?"#58c472":"#d4a957"}"></div></div></div><div class="nmp-row"><span>DIAL (${st.dial})</span><input id="sf-d" type="range" min="0" max="99" value="${st.dial}"><button id="sf-l" class="nmp-btn${hit?" on":""}" type="button">LOCK PIN</button></div>`;
+    body.querySelector("#sf-d").oninput=e=>{st.dial=Number(e.target.value);if(Math.abs(st.dial-tgt)<=3)_nmTone(720,.05,"sine",.05);draw(),onSync()};
+    body.querySelector("#sf-l").onclick=()=>{
+     if(st.solved)return;
+     if(Math.abs(st.dial-tgt)<=3){
+      st.stage++,_nmTone(640+st.stage*90,.12,"sine",.06);
+      if(st.stage>=3){st.solved=!0,status.textContent="ALL 3 TUMBLERS DROPPED — SAFE OPEN.",status.className="nmp-status",onSolve()}
+      else status.textContent=`Pin ${st.stage} locked! Listen for Pin ${st.stage+1}.`,status.className="nmp-status";
+     }else{_nmTone(120,.14,"sawtooth",.05),status.textContent="No click there — slide dial until meter hits green.",status.className="nmp-status err"}
+     draw(),onSync();
+    };
+   };
+   draw();
+  }
+ },
+ elevator_relay:{
+  id:"elevator_relay",title:"ELEVATOR SHAFT RELAYS",sub:"Set each floor relay (B2, G, 2F) to match the required shaft state.",
+  init(rng){
+   const modes=["OFF","AUX","MAIN"];
+   return{target:[modes[Math.floor(rng()*3)],modes[Math.floor(rng()*3)],modes[Math.floor(rng()*3)]],cur:["OFF","OFF","OFF"],solved:!1};
+  },
+  render(st,body,status,onSolve,onSync){
+   const floors=["B2","G","2F"],modes=["OFF","AUX","MAIN"];
+   const draw=()=>{
+    body.innerHTML=`<div style="padding:8px 10px;background:#080b0a;border:1px solid #9a9e8b33;margin-bottom:10px;font-size:10px;color:#a59e8a">REQUIRED: ${floors.map((fl,i)=>`<strong style="color:#ebd79a">${fl}=${st.target[i]}</strong>`).join(" · ")}</div><div class="nmp-trays">${floors.map((fl,i)=>`<button type="button" class="nmp-btn${st.cur[i]===st.target[i]?" on":""}" data-er="${i}">${fl}<br>${st.cur[i]}</button>`).join("")}</div>`;
+    body.querySelectorAll("[data-er]").forEach(b=>b.onclick=()=>{
+     if(st.solved)return;
+     const i=Number(b.dataset.er);
+     st.cur[i]=modes[(modes.indexOf(st.cur[i])+1)%3];
+     _nmTone(360+modes.indexOf(st.cur[i])*110,.06,"triangle",.04);
+     if(st.cur.every((v,k)=>v===st.target[k])){st.solved=!0,_nmTone(780,.22,"sine",.06),status.textContent="ELEVATOR RELAYS SYNCHRONIZED.",status.className="nmp-status",onSolve()}
+     draw(),onSync();
+    });
+   };
+   draw();
+  }
+ },
+ thermostat_balance:{
+  id:"thermostat_balance",title:"STEAM ZONE THERMOSTAT",sub:"Adjust NORTH, HALL, and CELLAR dampers until all 3 read 68°F.",
+  init(rng){return{temps:[58+Math.floor(rng()*5)*4,78-Math.floor(rng()*4)*4,60+Math.floor(rng()*4)*4],solved:!1}},
+  render(st,body,status,onSolve,onSync){
+   const names=["NORTH","HALL","CELLAR"];
+   const draw=()=>{
+    body.innerHTML=`<div class="nmp-gauge">${st.temps.map((t,i)=>`<div class="nmp-gbox"><div>${names[i]}</div><div class="nmp-gval${t===68?" ok":""}">${t}°F</div><div style="display:flex;gap:4px;justify-content:center;margin-top:6px"><button type="button" class="nmp-btn" data-tm="${i}" data-d="-2">-2</button><button type="button" class="nmp-btn" data-tm="${i}" data-d="2">+2</button></div></div>`).join("")}</div>`;
+    body.querySelectorAll("[data-tm]").forEach(b=>b.onclick=()=>{
+     if(st.solved)return;
+     const i=Number(b.dataset.tm),d=Number(b.dataset.d);
+     st.temps[i]=Math.max(50,Math.min(90,st.temps[i]+d));
+     _nmTone(320+st.temps[i]*4,.05,"sine",.04);
+     if(st.temps.every(v=>v===68)){st.solved=!0,_nmTone(760,.22,"sine",.06),status.textContent="ALL 3 ZONES STABILIZED AT 68°F.",status.className="nmp-status",onSolve()}
+     draw(),onSync();
+    });
+   };
+   draw();
+  }
+ },
+ cctv_switcher:{
+  id:"cctv_switcher",title:"1986 CCTV MONITOR BANK",sub:"Toggle ON only the cameras showing [ANOMALY], leave [CLEAR] cameras OFF.",
+  init(rng){
+   const anom=[rng()<.6,rng()<.6,rng()<.6,rng()<.6];
+   if(!anom.some(Boolean))anom[1]=!0;
+   return{anom,sel:[!1,!1,!1,!1],solved:!1};
+  },
+  render(st,body,status,onSolve,onSync){
+   const draw=()=>{
+    body.innerHTML=`<div class="nmp-grid4">${st.anom.map((a,i)=>`<button type="button" class="nmp-jack${st.sel[i]?" ok":""}" data-cm="${i}">CAM 0${i+1}<br><span style="font-size:9px;color:${a?"#ff8080":"#88e09b"}">${a?"[ANOMALY]":"[CLEAR]"}</span><br>${st.sel[i]?"LOCKED":"OFF"}</button>`).join("")}</div>`;
+    body.querySelectorAll("[data-cm]").forEach(b=>b.onclick=()=>{
+     if(st.solved)return;
+     const i=Number(b.dataset.cm);st.sel[i]=!st.sel[i];
+     _nmTone(st.sel[i]?480:260,.06,"triangle",.04);
+     if(st.sel.every((v,k)=>v===st.anom[k])){st.solved=!0,_nmTone(800,.22,"sine",.06),status.textContent="ANOMALY FEEDS ISOLATED.",status.className="nmp-status",onSolve()}
+     draw(),onSync();
+    });
+   };
+   draw();
+  }
+ },
+ typewriter_cipher:{
+  id:"typewriter_cipher",title:"1986 RECEPTION TYPEWRITER",sub:"Click the scrambled keys in order to type the 4-letter hotel word.",
+  init(rng){
+   const words=["EXIT","LOCK","DOOR","KEYS","ROOM","DARK"];
+   const w=words[Math.floor(rng()*words.length)];
+   const scr=[...w];
+   for(let i=scr.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[scr[i],scr[j]]=[scr[j],scr[i]]}
+   return{word:w,scr,typed:"",solved:!1};
+  },
+  render(st,body,status,onSolve,onSync){
+   const draw=()=>{
+    body.innerHTML=`<div style="padding:10px;background:#080b0a;border:1px solid #9a9e8b33;margin-bottom:10px;display:flex;justify-content:space-between"><span>CLUE: <strong style="color:#ebd79a">${st.word}</strong></span><span style="letter-spacing:.26em;color:${st.solved?"#88e09b":"#f4eedb"}">${(st.typed+"____").slice(0,4)}</span></div><div class="nmp-grid4">${st.scr.map((ch,i)=>`<button type="button" class="nmp-jack" data-tw="${ch}">${ch}</button>`).join("")}</div><div class="nmp-row"><button id="tw-clr" class="nmp-btn" type="button">BACKSPACE</button></div>`;
+    body.querySelector("#tw-clr").onclick=()=>{st.typed="",draw(),onSync()};
+    body.querySelectorAll("[data-tw]").forEach(b=>b.onclick=()=>{
+     if(st.solved)return;
+     _nmTone(380,.05,"square",.035);
+     st.typed=(st.typed+b.dataset.tw).slice(0,4);
+     if(st.typed.length===4){
+      if(st.typed===st.word){st.solved=!0,_nmTone(820,.2,"sine",.06),status.textContent="ENTRY STAMPED IN LEDGER.",status.className="nmp-status",onSolve()}
+      else{_nmTone(120,.15,"sawtooth",.05),status.textContent="TYPO — CARRIAGE RETURNED.",status.className="nmp-status err",st.typed=""}
+     }
+     draw(),onSync();
+    });
+   };
+   draw();
+  }
+ },
+ clock_synchronizer:{
+  id:"clock_synchronizer",title:"MASTER WALL CLOCK SYNC",sub:"Set Hour and Minute to match the 1986 incident timestamp.",
+  init(rng){
+   const hrs=[2,3,6,9,11],mins=[0,15,30,45];
+   return{th:hrs[Math.floor(rng()*hrs.length)],tm:mins[Math.floor(rng()*mins.length)],h:12,m:0,solved:!1};
+  },
+  render(st,body,status,onSolve,onSync){
+   const fmt=(h,m)=>`${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`;
+   const draw=()=>{
+    body.innerHTML=`<div style="padding:12px;background:#080b0a;border:1px solid #9a9e8b33;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center"><span>TARGET: <strong style="color:#ebd79a">${fmt(st.th,st.tm)}</strong></span><span style="font-size:20px;font-weight:700;color:${st.solved?"#88e09b":"#f4eedb"}">${fmt(st.h,st.m)}</span></div><div class="nmp-row"><button id="ck-h" class="nmp-btn" type="button">+1 HOUR</button><button id="ck-m" class="nmp-btn" type="button">+15 MIN</button></div>`;
+    const check=()=>{if(st.h===st.th&&st.m===st.tm&&!st.solved){st.solved=!0,_nmTone(740,.24,"sine",.06),status.textContent="CLOCK CHIMED — MECHANISM RELEASED.",status.className="nmp-status",onSolve()}};
+    body.querySelector("#ck-h").onclick=()=>{if(st.solved)return;st.h=st.h%12+1,_nmTone(340,.06,"triangle",.04),check(),draw(),onSync()};
+    body.querySelector("#ck-m").onclick=()=>{if(st.solved)return;st.m=(st.m+15)%60,_nmTone(460,.05,"triangle",.04),check(),draw(),onSync()};
+   };
+   draw();
+  }
+ },
+ voltage_regulator:{
+  id:"voltage_regulator",title:"GENERATOR VOLTAGE TRIM",sub:"Flip voltage shunts (+10V/+20V/+40V/+80V) to hit the exact Target Voltage.",
+  init(rng){
+   const tgts=[110,120,130,140,150];
+   return{target:tgts[Math.floor(rng()*tgts.length)],on:[!1,!1,!1,!1],vals:[10,20,40,80],solved:!1};
+  },
+  render(st,body,status,onSolve,onSync){
+   const draw=()=>{
+    const cur=st.vals.reduce((a,v,i)=>a+(st.on[i]?v:0),0);
+    body.innerHTML=`<div style="padding:10px;background:#080b0a;border:1px solid #9a9e8b33;margin-bottom:10px;display:flex;justify-content:space-between"><span>OUTPUT: <strong style="color:${cur===st.target?"#88e09b":"#ebd79a"}">${cur}V</strong></span><span>TARGET: <strong style="color:#ebd79a">${st.target}V</strong></span></div><div class="nmp-grid4">${st.vals.map((v,i)=>`<button type="button" class="nmp-btn${st.on[i]?" on":""}" data-vr="${i}">+${v}V<br>${st.on[i]?"ON":"OFF"}</button>`).join("")}</div>`;
+    body.querySelectorAll("[data-vr]").forEach(b=>b.onclick=()=>{
+     if(st.solved)return;
+     const i=Number(b.dataset.vr);st.on[i]=!st.on[i];
+     const sum=st.vals.reduce((a,v,k)=>a+(st.on[k]?v:0),0);
+     _nmTone(st.on[i]?440:240,.06,"triangle",.04);
+     if(sum===st.target){st.solved=!0,_nmTone(800,.22,"sine",.06),status.textContent=`GENERATOR LOCKED AT ${st.target}V.`,status.className="nmp-status",onSolve()}
+     draw(),onSync();
+    });
+   };
+   draw();
+  }
+ },
+ key_cabinet_sort:{
+  id:"key_cabinet_sort",title:"BRASS KEY HOOK RACK",sub:"Click two hooks to swap keys until Rooms 201, 204, 207, 209 are in ascending order.",
+  init(rng){
+   const arr=[204,209,201,207];
+   for(let i=arr.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]}
+   if(arr[0]===201&&arr[1]===204&&arr[2]===207)[arr[0],arr[1]]=[arr[1],arr[0]];
+   return{cur:arr,sel:-1,solved:!1};
+  },
+  render(st,body,status,onSolve,onSync){
+   const tgt=[201,204,207,209];
+   const draw=()=>{
+    body.innerHTML=`<div class="nmp-grid4">${st.cur.map((k,i)=>`<button type="button" class="nmp-jack${st.sel===i?" sel":k===tgt[i]?" ok":""}" data-kh="${i}">HOOK ${tgt[i]}<br>KEY ${k}</button>`).join("")}</div>`;
+    body.querySelectorAll("[data-kh]").forEach(b=>b.onclick=()=>{
+     if(st.solved)return;
+     const i=Number(b.dataset.kh);
+     if(st.sel===-1){st.sel=i,_nmTone(360,.05,"sine",.04),draw();return}
+     if(st.sel===i){st.sel=-1,draw();return}
+     [st.cur[st.sel],st.cur[i]]=[st.cur[i],st.cur[st.sel]];st.sel=-1;
+     if(st.cur.every((v,idx)=>v===tgt[idx])){st.solved=!0,_nmTone(820,.22,"sine",.06),status.textContent="ALL ROOM KEYS SORTED.",status.className="nmp-status",onSolve()}
+     else _nmTone(440,.06,"triangle",.04);
+     draw(),onSync();
+    });
+   };
+   draw();
+  }
+ },
+ sonar_pipe_tap:{
+  id:"sonar_pipe_tap",title:"BASEMENT PIPE ECHO",sub:"Tap the 3 pipes (LOW, MID, HIGH) in the exact 4-knock sequence shown above.",
+  init(rng){
+   const p=["LOW","MID","HIGH"];
+   return{seq:[p[Math.floor(rng()*3)],p[Math.floor(rng()*3)],p[Math.floor(rng()*3)],p[Math.floor(rng()*3)]],got:[],solved:!1};
+  },
+  render(st,body,status,onSolve,onSync){
+   const freq={LOW:220,MID:370,HIGH:560};
+   const draw=()=>{
+    body.innerHTML=`<div style="padding:10px;background:#080b0a;border:1px solid #9a9e8b33;margin-bottom:10px;font-size:11px"><div>KNOCK SEQUENCE: <strong style="color:#ebd79a">${st.seq.join(" -> ")}</strong></div><div style="margin-top:5px">TAPPED: <strong style="color:${st.solved?"#88e09b":"#f4eedb"}">${st.got.join(" -> ")||"..."}</strong></div></div><div class="nmp-trays">${["LOW","MID","HIGH"].map(k=>`<button type="button" class="nmp-btn" data-sp="${k}">TAP ${k}</button>`).join("")}</div>`;
+    body.querySelectorAll("[data-sp]").forEach(b=>b.onclick=()=>{
+     if(st.solved)return;
+     const k=b.dataset.sp;_nmTone(freq[k],.1,"triangle",.06);
+     const idx=st.got.length;
+     if(k===st.seq[idx]){
+      st.got.push(k);
+      if(st.got.length===st.seq.length){st.solved=!0,_nmTone(780,.22,"sine",.06),status.textContent="ECHO MATCHED — PIPE VALVE RELEASED.",status.className="nmp-status",onSolve()}
+      else status.textContent="Good knock...",status.className="nmp-status";
+     }else{_nmTone(110,.16,"sawtooth",.05),st.got=[],status.textContent="WRONG PIPE — START SEQUENCE AGAIN.",status.className="nmp-status err"}
+     draw(),onSync();
+    });
+   };
+   draw();
+  }
  }
 };
 window._nmWing=null;
@@ -6653,7 +6879,17 @@ function buildNightmareWing(){
   circuit_breaker:["AUXILIARY LOAD CHART","MATCH TARGET AMPERAGE","MAX LOAD 100A"],
   radio_tuner:["SHORTWAVE LOG 1986","MATCH BAND & FREQUENCY","LOCK CARRIER SIGNAL"],
   fuse_carousel:["CERAMIC FUSE SCHEMATIC","SEAT ALL 4 COLOR FUSES","SWAP SOCKETS TO MATCH"],
-  punch_card_reader:["KEYCARD VERIFIER 1986","PUNCH 4 MASTER HOLES","FEED CARD TO RELEASE"]
+  punch_card_reader:["KEYCARD VERIFIER 1986","PUNCH 4 MASTER HOLES","FEED CARD TO RELEASE"],
+  morse_telegraph:["MORSE KEY 1986","TAP DOT & DASH","MATCH DISTRESS CODE"],
+  safe_tumbler:["SAFE STETHOSCOPE","SLIDE DIAL TO CLICK","LOCK ALL 3 PINS"],
+  elevator_relay:["ELEVATOR SHAFT","MATCH B2 / G / 2F","SYNC RELAY COILS"],
+  thermostat_balance:["STEAM THERMOSTAT","BALANCE ALL 3 ZONES","TARGET: 68 DEGREES"],
+  cctv_switcher:["CCTV MONITOR BANK","LOCK ANOMALY FEEDS","LEAVE CLEAR OFF"],
+  typewriter_cipher:["RECEPTION TYPEWRITER","TAP KEYS IN ORDER","STAMP HOTEL WORD"],
+  clock_synchronizer:["MASTER CLOCK SYNC","MATCH 1986 INCIDENT","HOUR & MINUTE HANDS"],
+  voltage_regulator:["GENERATOR TRIM","FLIP VOLTAGE SHUNTS","MATCH TARGET VOLTS"],
+  key_cabinet_sort:["BRASS KEY RACK","SWAP ROOM KEYS","SORT 201 TO 209"],
+  sonar_pipe_tap:["BASEMENT PIPES","TAP LOW / MID / HIGH","MATCH 4-KNOCK ECHO"]
  };
 
  const addProp=(pid,px,cz,faceX)=>{
