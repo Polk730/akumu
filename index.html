@@ -6486,12 +6486,25 @@ function buildNightmareWing(){
  const wallMatTile=new Lt({color:4413264,map:plasterT.color,normalMap:plasterT.normal,normalScale:new Ut(.22,.22),roughness:.76});
  const floorMatStone=new Lt({color:2698026,map:plasterT.color,normalMap:plasterT.normal,normalScale:new Ut(.22,.22),roughness:.92});
  const floorMatDark=new Lt({color:1777438,map:metalT.color,normalMap:metalT.normal,roughness:.68,metalness:.35});
+ const _mkWall=(hex,r=.9)=>new Lt({color:hex,map:plasterT.color,normalMap:plasterT.normal,normalScale:new Ut(.22,.22),roughness:r});
+ const _mkWoodWall=hex=>new Lt({color:hex,map:woodT.color,normalMap:woodT.normal,normalScale:new Ut(.2,.2),roughness:.78});
+ const _mkFloor=(hex,r=.88,m=.05)=>new Lt({color:hex,map:plasterT.color,normalMap:plasterT.normal,roughness:r,metalness:m});
  const _roomThemes=[
   {id:"parlor",name:"HOTEL PARLOR",wall:wallMat,floor:floorMat,carpet:!0,light:16113340,int:17.5},
   {id:"boiler",name:"BOILER SUB-BASEMENT",wall:wallMatInd,floor:floorMatDark,carpet:!1,light:12841928,int:16.5},
   {id:"darkroom",name:"CRIMSON DARKROOM",wall:wallMatRed,floor:floorMatStone,carpet:!1,light:15748940,int:16},
   {id:"archive",name:"RECORDS ARCHIVE",wall:wallMatArch,floor:floorMat,carpet:!0,light:16108930,int:17},
-  {id:"maint",name:"MAINTENANCE BAY",wall:wallMatTile,floor:floorMatStone,carpet:!1,light:11986678,int:16.5}
+  {id:"maint",name:"MAINTENANCE BAY",wall:wallMatTile,floor:floorMatStone,carpet:!1,light:11986678,int:16.5},
+  {id:"infirmary",name:"CLINIC WARD",wall:_mkWall(9350036,.72),floor:_mkFloor(7898490,.65),carpet:!1,light:15007730,int:18},
+  {id:"library",name:"READING LOUNGE",wall:_mkWoodWall(4531234),floor:floorMat,carpet:!0,light:16102750,int:16.5},
+  {id:"laundry_annex",name:"LINEN ANNEX",wall:_mkWall(7766644,.82),floor:_mkFloor(4869706,.75),carpet:!1,light:14479862,int:17},
+  {id:"kitchen",name:"STAFF KITCHEN",wall:_mkWall(9540974,.74),floor:_mkFloor(3817020,.7),carpet:!1,light:15790050,int:17.5},
+  {id:"chapel",name:"QUIET CHAPEL",wall:_mkWall(3686744,.94),floor:floorMatStone,carpet:!0,light:16099140,int:15.5},
+  {id:"server",name:"1986 MAINFRAME",wall:_mkWall(2502188,.86),floor:floorMatDark,carpet:!1,light:8974238,int:16},
+  {id:"flooded",name:"DAMP CISTERN",wall:_mkWall(3951414,.88),floor:_mkFloor(1451552,.22,.45),carpet:!1,light:10541264,int:15.5},
+  {id:"nursery",name:"ABANDONED ROOM",wall:_mkWall(6846862,.92),floor:floorMat,carpet:!0,light:14737610,int:16.5},
+  {id:"vault",name:"SAFE VAULT",wall:metalMat,floor:floorMatDark,carpet:!1,light:14543096,int:17},
+  {id:"attic",name:"STORAGE LOFT",wall:_mkWoodWall(5521454),floor:floorMat,carpet:!1,light:16105810,int:16.5}
  ];
  for(let i=_roomThemes.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[_roomThemes[i],_roomThemes[j]]=[_roomThemes[j],_roomThemes[i]]}
 
@@ -6599,10 +6612,24 @@ function buildNightmareWing(){
   const doorPivot=new Qt;
   doorPivot.position.set(isX?mx:mx-.92,Math.min(yA,yB),isX?mz-.92:mz);
   grp.add(doorPivot);
-  const dLeaf=new St(new SA(isX?.1:1.84,2.42,isX?1.84:.1),propMat);
-  dLeaf.position.set(isX?0:.92,1.21,isX?.92:0),doorPivot.add(dLeaf);
-  const dKnob=new St(new Sa(.06,10,8),brassMat);
-  dKnob.position.set(isX?faceSgn*.09:1.62,1.12,isX?1.62:faceSgn*.09),doorPivot.add(dKnob);
+  const dStyle=Math.floor(rng()*4);
+  if(dStyle===3){
+   // Industrial Barred Grille Gate
+   const gTop=new St(new SA(isX?.1:1.84,.16,isX?1.84:.1),metalMat);gTop.position.set(isX?0:.92,2.34,isX?.92:0),doorPivot.add(gTop);
+   const gBot=new St(new SA(isX?.1:1.84,.28,isX?1.84:.1),metalMat);gBot.position.set(isX?0:.92,.14,isX?.92:0),doorPivot.add(gBot);
+   for(let bi=0;bi<7;bi++){const bo=.16+bi*.25;const bar=new St(new dA(.022,.022,2.2,8),metalMat);bar.position.set(isX?0:bo,1.21,isX?bo:0),doorPivot.add(bar)}
+  }else{
+   const dMat=dStyle===1?metalMat:dStyle===2?new Lt({color:3097914,roughness:.72}):propMat;
+   const dLeaf=new St(new SA(isX?.1:1.84,2.42,isX?1.84:.1),dMat);
+   dLeaf.position.set(isX?0:.92,1.21,isX?.92:0),doorPivot.add(dLeaf);
+   if(dStyle===1){
+    const port=new St(new dA(.22,.22,.13,16),new Lt({color:1118481,roughness:.2,metalness:.5}));
+    port.rotation.x=isX?0:Math.PI/2,port.rotation.z=isX?Math.PI/2:0;
+    port.position.set(isX?0:.92,1.62,isX?.92:0),doorPivot.add(port);
+   }
+   const dKnob=new St(new Sa(.06,10,8),dStyle===1?metalMat:brassMat);
+   dKnob.position.set(isX?faceSgn*.09:1.62,1.12,isX?1.62:faceSgn*.09),doorPivot.add(dKnob);
+  }
   const dLockMat=new Lt({color:13382451,emissive:11141120,emissiveIntensity:1.1});
   const dLock=new St(new SA(isX?.12:.22,.1,isX?.22:.12),dLockMat);
   dLock.position.set(isX?0:.92,2.24,isX?.92:0),doorPivot.add(dLock);
@@ -6807,9 +6834,21 @@ function buildNightmareWing(){
     const cr1=new St(new SA(.56,.56,.56),propMat);cr1.position.set(.32,.28,-.36),dGrp.add(cr1);
     const cr2=new St(new SA(.46,.46,.46),trimMat);cr2.position.set(.32,.79,-.32),cr2.rotation.y=.22,dGrp.add(cr2);
     const cr3=new St(new SA(.52,.52,.52),propMat);cr3.position.set(.3,.26,.34),dGrp.add(cr3);
-   }else if(th.id==="boiler"){
-    // Heavy industrial vertical steam boiler pipes + pressure tank
+   }else if(th.id==="boiler"||th.id==="flooded"){
     for(const pzOff of[-.5,-.15,.2,.55]){const sp=new St(new dA(.055,.055,H-.2,10),metalMat);sp.position.set(.18,H/2,pzOff),dGrp.add(sp)}
+   }else if(th.id==="library"){
+    const sh=new St(new SA(.36,1.65,1.28),trimMat);sh.position.set(.2,.825,0),dGrp.add(sh);
+   }else if(th.id==="server"||th.id==="vault"){
+    for(const rz of[-.38,.38]){
+     const rk=new St(new SA(.44,1.72,.56),metalMat);rk.position.set(.24,.86,rz),dGrp.add(rk);
+     const bl=new St(new SA(.04,.06,.32),new Lt({color:5759131,emissive:3256898,emissiveIntensity:1.1}));bl.position.set(.47,1.42,rz),dGrp.add(bl);
+    }
+   }else if(th.id==="infirmary"||th.id==="chapel"){
+    const bench=new St(new SA(.58,.48,1.36),th.id==="infirmary"?metalMat:trimMat);bench.position.set(.36,.24,0),dGrp.add(bench);
+   }else if(th.id==="kitchen"||th.id==="laundry_annex"){
+    const ctr=new St(new SA(.54,.86,1.32),metalMat);ctr.position.set(.3,.43,0),dGrp.add(ctr);
+   }else if(th.id==="attic"||th.id==="nursery"){
+    const trk=new St(new SA(.52,.44,.94),propMat);trk.position.set(.32,.22,0),dGrp.add(trk);
    }else{
     // Cast-iron ribbed radiator below painting
     for(let rb=-3;rb<=3;rb++){
@@ -6833,13 +6872,28 @@ function buildNightmareWing(){
  else if(exitAxis==="E"){exGrp.position.set(pLast.x+CELL/2-.1,lastY,pLast.z);exGrp.rotation.y=Math.PI/2}
  else{exGrp.position.set(pLast.x-CELL/2+.1,lastY,pLast.z);exGrp.rotation.y=-Math.PI/2}
  grp.add(exGrp);
- const exitDoorMat=new Lt({color:2765102,map:metalT.color,normalMap:metalT.normal,roughness:.44,metalness:.76});
+ const exitStyle=Math.floor(rng()*3);
  const exitLedMat=new Lt({color:13382451,emissive:11141120,emissiveIntensity:1.25});
- const exitDoor=new St(new SA(1.68,2.44,.18),exitDoorMat);exitDoor.position.set(0,1.22,-.04),exGrp.add(exitDoor);
+ if(exitStyle===1){
+  // 1986 Brass Service Elevator (twin sliding doors + floor dial)
+  for(const sx of[-.43,.43]){const elv=new St(new SA(.82,2.42,.16),brassMat);elv.position.set(sx,1.21,-.04),exGrp.add(elv)}
+  const elvTop=new St(new SA(1.94,.24,.24),trimMat);elvTop.position.set(0,2.54,-.04),exGrp.add(elvTop);
+  const dial=new St(new dA(.18,.18,.04,16),new Lt({color:16113340,emissive:13408560,emissiveIntensity:.8}));dial.rotation.x=Math.PI/2,dial.position.set(0,2.54,-.17),exGrp.add(dial);
+ }else if(exitStyle===2){
+  // Red Emergency Fire Exit with horizontal push-bar
+  const fireMat=new Lt({color:7875114,roughness:.5,metalness:.35});
+  const fDoor=new St(new SA(1.66,2.44,.16),fireMat);fDoor.position.set(0,1.22,-.04),exGrp.add(fDoor);
+  const pBar=new St(new SA(1.22,.08,.12),metalMat);pBar.position.set(0,1.06,-.15),exGrp.add(pBar);
+  const fTop=new St(new SA(1.92,.2,.22),metalMat);fTop.position.set(0,2.54,-.04),exGrp.add(fTop);
+ }else{
+  // Industrial Steel Bulkhead with hazard header + brass lock wheel
+  const exitDoorMat=new Lt({color:2765102,map:metalT.color,normalMap:metalT.normal,roughness:.44,metalness:.76});
+  const exitDoor=new St(new SA(1.68,2.44,.18),exitDoorMat);exitDoor.position.set(0,1.22,-.04),exGrp.add(exitDoor);
+  const hazBar=new St(new SA(1.96,.22,.24),hazardMat);hazBar.position.set(0,2.56,-.04),exGrp.add(hazBar);
+  const exitWheel=new St(new dA(.22,.22,.05,16),brassMat);exitWheel.rotation.x=Math.PI/2,exitWheel.position.set(.35,1.22,-.16),exGrp.add(exitWheel);
+ }
  const exitFrameL=new St(new SA(.16,2.58,.24),metalMat);exitFrameL.position.set(-.9,1.29,-.04),exGrp.add(exitFrameL);
  const exitFrameR=new St(new SA(.16,2.58,.24),metalMat);exitFrameR.position.set(.9,1.29,-.04),exGrp.add(exitFrameR);
- const hazBar=new St(new SA(1.96,.22,.24),hazardMat);hazBar.position.set(0,2.56,-.04),exGrp.add(hazBar);
- const exitWheel=new St(new dA(.22,.22,.05,16),brassMat);exitWheel.rotation.x=Math.PI/2,exitWheel.position.set(.35,1.22,-.16),exGrp.add(exitWheel);
  const exitLed=new St(new SA(.48,.13,.1),exitLedMat);exitLed.position.set(0,2.76,-.06),exGrp.add(exitLed);
  // Brass Bulkhead Status Panel with one live glowing indicator bulb per station
  const panelMat=_nmPlaqueMat(["BULKHEAD LOCK",`${activeIds.length} AUXILIARY SYSTEMS`]);
