@@ -6436,7 +6436,7 @@ function _nmGraffitiMat(text){
  return new Lt({map:tx,transparent:!0,roughness:.95,depthWrite:!1});
 }
 function buildNightmareWing(){
- let seed=1986;const src=ra&&_A?.code?_A.code:String(Zm||"1986");
+ let seed=1986;const src=ra&&_A?.code?_A.code:(window._nmSoloSeed||(window._nmSoloSeed=String(Date.now())+"_"+Math.floor(Math.random()*999999)));
  for(const ch of src)seed=(seed*31+ch.charCodeAt(0))|0;
  if(window._nmWing&&window._nmWing.seed===seed)return window._nmWing;
  if(window._nmWing?.root){try{fA.remove(window._nmWing.root)}catch{}window._nmWing=null}
@@ -6680,7 +6680,13 @@ function buildNightmareWing(){
   const fl=new St(new SA(CELL,.12,CELL),th.floor);fl.position.set(cx,-.06,cz),fl.receiveShadow=!0,grp.add(fl);
   if(th.carpet){const cpCenter=new St(new SA(2.1,.014,2.1),carpetMat);cpCenter.position.set(cx,.007,cz),cpCenter.receiveShadow=!0,grp.add(cpCenter)}
   const cl=new St(new SA(CELL,.12,CELL),ceilMat);cl.position.set(cx,H+.06,cz),grp.add(cl);
-  for(const bz of[-1.7,1.7]){const bm=new St(new SA(CELL-.16,.12,.14),trimMat);bm.position.set(cx,H-.06,cz+bz),grp.add(bm)}
+  const beamCount=rng()<.5?2:3;
+  for(let bi=0;bi<beamCount;bi++){const bz=-1.8+(bi*(3.6/(beamCount-1)));const bm=new St(new SA(CELL-.16,.12,.14),trimMat);bm.position.set(cx,H-.06,cz+bz),grp.add(bm)}
+  if(rng()<.55){
+   for(const px of[-1,1])for(const pz of[-1,1]){
+    const pil=new St(new SA(.24,H,.24),trimMat);pil.position.set(cx+px*(CELL/2-.2),H/2,cz+pz*(CELL/2-.2)),grp.add(pil);
+   }
+  }
 
   const hasN=cellMap.has(c.gx+","+(c.gz-1)),hasS=cellMap.has(c.gx+","+(c.gz+1));
   const hasW=cellMap.has((c.gx-1)+","+c.gz),hasE=cellMap.has((c.gx+1)+","+c.gz);
@@ -6716,6 +6722,7 @@ function buildNightmareWing(){
 
   // Strictly non-overlapping closed-wall assignment: 1) Exit Bulkhead (last room), 2) Puzzle Station, 3) Decor (painting + radiator + trunk)
   const closedWalls=["W","E","N","S"].filter(d=>(d==="W"&&!hasW)||(d==="E"&&!hasE)||(d==="N"&&!hasN)||(d==="S"&&!hasS));
+  for(let i=closedWalls.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[closedWalls[i],closedWalls[j]]=[closedWalls[j],closedWalls[i]]}
   const usedWalls=new Set;
   if(r===roomCount-1)usedWalls.add(exitAxis);
 
@@ -6733,10 +6740,10 @@ function buildNightmareWing(){
    const desk=new St(new SA(.84,.95,1.38),propMat);desk.position.set(0,.475,0),desk.receiveShadow=!0,stGrp.add(desk);
    const ledMat=new Lt({color:13382451,emissive:11141120,emissiveIntensity:1.1,roughness:.35});
    const led=new St(new SA(.14,.14,.14),ledMat);led.position.set(0,1.06,.56),stGrp.add(led);
-   const vPipe=new St(new dA(.034,.034,H-.95,8),metalMat);vPipe.position.set(-.34,(H+.95)/2,0),stGrp.add(vPipe);
-   const glowCable=new St(new dA(.018,.018,H-.95,6),ledMat);glowCable.position.set(-.28,(H+.95)/2,.08),stGrp.add(glowCable);
+   const vPipe=new St(new dA(.034,.034,H-.95,8),metalMat);vPipe.position.set(-.36,(H+.95)/2,-.58),stGrp.add(vPipe);
+   const glowCable=new St(new dA(.018,.018,H-.95,6),ledMat);glowCable.position.set(-.31,(H+.95)/2,-.52),stGrp.add(glowCable);
    const cardMat=_nmPlaqueMat(plaqueCopy[pid]||[def.title,"STABILIZE STATION"]);
-   const card=new St(new SA(.02,.52,.98),cardMat);card.position.set(-.47,1.82,0),stGrp.add(card);
+   const card=new St(new SA(.025,.56,1.06),cardMat);card.position.set(-.43,2.08,0),stGrp.add(card);
    const propWrap=new Qt;stGrp.add(propWrap);
    const _origAdd=grp.add.bind(grp);grp.add=o=>propWrap.add(o);addProp(pid,0,0,1);grp.add=_origAdd;
    stGrp.traverse(ch=>{if(ch.isMesh){ch.userData.nmStationId=pid;targets.push(ch)}});
