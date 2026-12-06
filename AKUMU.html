@@ -6135,7 +6135,7 @@ window.AKUMU_PUZZLES={
      window._drDevInt=setInterval(()=>{
       if(f("nm-puzzle-modal").hidden||st.stage!==2){clearInterval(window._drDevInt);return}
       st.devPct=Math.min(100,st.devPct+5);
-      if(st.devPct>=100){clearInterval(window._drDevInt),st.stage=0,st.devPct=0,_nmTone(110,.2,"sawtooth",.06),status.textContent="OVERDEVELOPED (RUINED)! RE-EXPOSE AT 6S.",status.className="nmp-status err"}
+      if(st.devPct>=100){clearInterval(window._drDevInt),clearInterval(window._ntInt),st.stage=0,st.devPct=0,_nmTone(110,.2,"sawtooth",.06),status.textContent="OVERDEVELOPED (RUINED)! RE-EXPOSE AT 6S.",status.className="nmp-status err"}
       draw();
      },180);
     };
@@ -6515,92 +6515,163 @@ window.AKUMU_PUZZLES={
  }
 };
 
-(function _registerBatch30Puzzles(){
- const _addDial=(id,title,sub,unit,min,max,step=1)=>{
-  window.AKUMU_PUZZLES[id]={
-   id,title,sub,
-   init(rng){const steps=Math.max(2,Math.floor((max-min)/step));const t=min+Math.floor(rng()*steps)*step;const start=min+((t-min+Math.floor(steps/2)*step)%(steps*step));return{target:t,val:start,solved:!1}},
-   render(st,body,status,onSolve,onSync){
-    const draw=()=>{
-     const err=Math.abs(st.val-st.target),ok=err<=step;
-     body.innerHTML=`<div style="padding:10px;background:#080b0a;border:1px solid #9a9e8b33;margin-bottom:10px;display:flex;justify-content:space-between"><span>CURRENT: <strong style="color:${ok?"#88e09b":"#ebd79a"}">${st.val}${unit}</strong></span><span>TARGET: <strong style="color:#ebd79a">${st.target}${unit}</strong></span></div><div class="nmp-row"><span>ADJUST</span><input id="d30-r" type="range" min="${min}" max="${max}" step="${step}" value="${st.val}"><button id="d30-ok" class="nmp-btn${ok?" on":""}" type="button">LOCK</button></div>`;
-     body.querySelector("#d30-r").oninput=e=>{st.val=Number(e.target.value),_nmTone(280+((st.val-min)/Math.max(1,max-min))*420,.04,"sine",.03),draw(),onSync()};
-     body.querySelector("#d30-ok").onclick=()=>{if(st.solved)return;if(Math.abs(st.val-st.target)<=step){st.solved=!0,_nmTone(780,.22,"sine",.06),status.textContent=`${title} LOCKED AT ${st.target}${unit}.`,status.className="nmp-status",onSolve()}else{_nmTone(120,.14,"sawtooth",.05),status.textContent=`Match ${st.target}${unit} before locking.`,status.className="nmp-status err"}draw(),onSync()};
-    };
-    draw();
-   }
-  };
+(function _registerUniqueMechanics(){
+ // 21. 3x3 Relay Lights-Out (guaranteed solvable via reverse-toggle generation)
+ window.AKUMU_PUZZLES.lights_out_grid={
+  id:"lights_out_grid",title:"3x3 RELAY LIGHTS-OUT",sub:"Click any relay to flip it + its neighbors. Turn all 9 relays ON (green).",
+  init(rng){
+   const grid=Array(9).fill(!0);
+   const flip=i=>{const r=Math.floor(i/3),c=i%3;for(const[dr,dc]of[[0,0],[1,0],[-1,0],[0,1],[0,-1]]){const nr=r+dr,nc=c+dc;if(nr>=0&&nr<3&&nc>=0&&nc<3)grid[nr*3+nc]=!grid[nr*3+nc]}};
+   for(let k=0;k<3;k++)flip(Math.floor(rng()*9));
+   if(grid.every(Boolean))flip(4);
+   return{grid,solved:!1};
+  },
+  render(st,body,status,onSolve,onSync){
+   const flip=i=>{const r=Math.floor(i/3),c=i%3;for(const[dr,dc]of[[0,0],[1,0],[-1,0],[0,1],[0,-1]]){const nr=r+dr,nc=c+dc;if(nr>=0&&nr<3&&nc>=0&&nc<3)st.grid[nr*3+nc]=!st.grid[nr*3+nc]}};
+   const draw=()=>{
+    body.innerHTML=`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:260px;margin:10px auto">${st.grid.map((on,i)=>`<button type="button" class="nmp-jack${on?" ok":""}" data-lo="${i}" style="min-height:54px">${on?"ON":"OFF"}</button>`).join("")}</div>`;
+    body.querySelectorAll("[data-lo]").forEach(b=>b.onclick=()=>{
+     if(st.solved)return;
+     flip(Number(b.dataset.lo)),_nmTone(380,.06,"triangle",.04);
+     if(st.grid.every(Boolean)){st.solved=!0,_nmTone(820,.22,"sine",.06),status.textContent="ALL 9 RELAYS ENERGIZED!",status.className="nmp-status",onSolve()}
+     draw(),onSync();
+    });
+   };
+   draw();
+  }
  };
- const _addToggle=(id,title,sub,labels)=>{
-  window.AKUMU_PUZZLES[id]={
-   id,title,sub,
-   init(rng){const tgt=labels.map(()=>rng()<.5);if(!tgt.some(Boolean))tgt[0]=!0;return{tgt,cur:labels.map(()=>!1),solved:!1}},
-   render(st,body,status,onSolve,onSync){
-    const draw=()=>{
-     body.innerHTML=`<div style="padding:8px 10px;background:#080b0a;border:1px solid #9a9e8b33;margin-bottom:10px;font-size:10px;color:#a59e8a">REQUIRED ON: <strong style="color:#ebd79a">${labels.filter((_,i)=>st.tgt[i]).join(" · ")}</strong></div><div class="nmp-grid4">${labels.map((lb,i)=>`<button type="button" class="nmp-btn${st.cur[i]?" on":""}" data-tg="${i}">${lb}<br>${st.cur[i]?"ON":"OFF"}</button>`).join("")}</div>`;
-     body.querySelectorAll("[data-tg]").forEach(b=>b.onclick=()=>{if(st.solved)return;const i=Number(b.dataset.tg);st.cur[i]=!st.cur[i],_nmTone(st.cur[i]?460:240,.06,"triangle",.04);if(st.cur.every((v,k)=>v===st.tgt[k])){st.solved=!0,_nmTone(800,.22,"sine",.06),status.textContent=`${title} STABILIZED.`,status.className="nmp-status",onSolve()}draw(),onSync()});
-    };
-    draw();
-   }
-  };
+
+ // 22. Rotating Steam Pipe Plumbing (align 4-segment conduit from IN to OUT)
+ window.AKUMU_PUZZLES.pipe_rotation={
+  id:"pipe_rotation",title:"STEAM PIPE PLUMBING",sub:"Click pipe segments to rotate 90° until all 4 align into a straight sealed line (──).",
+  init(rng){
+   const rots=[1,2,3,1].map(()=>1+Math.floor(rng()*3));
+   return{rots,solved:!1};
+  },
+  render(st,body,status,onSolve,onSync){
+   const syms=["═══","║","═══","║"];
+   const draw=()=>{
+    body.innerHTML=`<div style="display:flex;align-items:center;justify-content:center;gap:6px;margin:14px 0"><span style="color:#88e09b;font-weight:700">IN</span>${st.rots.map((r,i)=>{const ok=r%2===0;return`<button type="button" class="nmp-jack${ok?" ok":""}" data-pr="${i}" style="width:68px;font-size:18px">${syms[r%4]}</button>`}).join("")}<span style="color:#ebd79a;font-weight:700">OUT</span></div>`;
+    body.querySelectorAll("[data-pr]").forEach(b=>b.onclick=()=>{
+     if(st.solved)return;
+     const i=Number(b.dataset.pr);st.rots[i]=(st.rots[i]+1)%4,_nmTone(320+i*45,.06,"triangle",.04);
+     if(st.rots.every(r=>r%2===0)){st.solved=!0,_nmTone(780,.22,"sine",.06),status.textContent="STEAM LINE SEALED — FLOW RESTORED!",status.className="nmp-status",onSolve()}
+     draw(),onSync();
+    });
+   };
+   draw();
+  }
  };
- const _addSeq=(id,title,sub,items)=>{
-  window.AKUMU_PUZZLES[id]={
-   id,title,sub,
-   init(rng){const seq=[];for(let i=0;i<4;i++)seq.push(items[Math.floor(rng()*items.length)]);return{seq,got:[],solved:!1}},
-   render(st,body,status,onSolve,onSync){
-    const draw=()=>{
-     body.innerHTML=`<div style="padding:10px;background:#080b0a;border:1px solid #9a9e8b33;margin-bottom:10px;font-size:11px"><div>ORDER: <strong style="color:#ebd79a">${st.seq.join(" -> ")}</strong></div><div style="margin-top:5px">INPUT: <strong style="color:${st.solved?"#88e09b":"#f4eedb"}">${st.got.join(" -> ")||"..."}</strong></div></div><div class="nmp-grid4">${items.map((it,i)=>`<button type="button" class="nmp-jack" data-sq="${it}">${it}</button>`).join("")}</div>`;
-     body.querySelectorAll("[data-sq]").forEach(b=>b.onclick=()=>{if(st.solved)return;const k=b.dataset.sq;_nmTone(320+items.indexOf(k)*95,.07,"sine",.045);if(k===st.seq[st.got.length]){st.got.push(k);if(st.got.length===st.seq.length){st.solved=!0,_nmTone(820,.22,"sine",.06),status.textContent=`${title} VERIFIED.`,status.className="nmp-status",onSolve()}}else{_nmTone(115,.16,"sawtooth",.05),st.got=[],status.textContent="Wrong order — reset.",status.className="nmp-status err"}draw(),onSync()});
+
+ // 23. 1986 Intercom Audio/Visual Memory (Simon Says)
+ window.AKUMU_PUZZLES.simon_memory={
+  id:"simon_memory",title:"1986 TONE MEMORY",sub:"Click PLAY SIGNAL, watch & listen to the 4 flashes, then repeat the sequence.",
+  init(rng){return{seq:[0,1,2,3].map(()=>Math.floor(rng()*4)),got:[],solved:!1}},
+  render(st,body,status,onSolve,onSync){
+   const cols=["#e57373","#ebd79a","#88e09b","#7ab8f5"],names=["RED","GOLD","GREEN","BLUE"],freqs=[330,440,554,659];
+   const draw=(lit=-1)=>{
+    body.innerHTML=`<div class="nmp-grid4">${names.map((nm,i)=>`<button type="button" class="nmp-jack" data-sm="${i}" style="min-height:58px;border-color:${cols[i]};color:${lit===i?"#000":cols[i]};background:${lit===i?cols[i]:"#0c100e"}">${nm}</button>`).join("")}</div><div class="nmp-row"><button id="sm-play" class="nmp-btn" type="button">PLAY SIGNAL</button><span style="font-size:11px;color:#a59e8a">MATCHED: ${st.got.length} / 4</span></div>`;
+    body.querySelector("#sm-play").onclick=()=>{
+     st.got=[];
+     st.seq.forEach((k,idx)=>setTimeout(()=>{draw(k),_nmTone(freqs[k],.18,"sine",.06),setTimeout(()=>draw(-1),260)},idx*420));
     };
-    draw();
-   }
-  };
+    body.querySelectorAll("[data-sm]").forEach(b=>b.onclick=()=>{
+     if(st.solved)return;
+     const k=Number(b.dataset.sm);_nmTone(freqs[k],.12,"sine",.05);
+     if(k===st.seq[st.got.length]){
+      st.got.push(k);
+      if(st.got.length===4){st.solved=!0,_nmTone(880,.24,"sine",.06),status.textContent="SIGNAL PATTERN VERIFIED!",status.className="nmp-status",onSolve()}
+      else status.textContent=`Good (${st.got.length}/4)...`,status.className="nmp-status";
+     }else{_nmTone(110,.18,"sawtooth",.06),st.got=[],status.textContent="Wrong tone — click PLAY SIGNAL to hear it again.",status.className="nmp-status err"}
+     draw(k),setTimeout(()=>draw(-1),160),onSync();
+    });
+   };
+   draw();
+  }
  };
- const _addSort=(id,title,sub,items)=>{
-  window.AKUMU_PUZZLES[id]={
-   id,title,sub,
-   init(rng){const cur=[...items];for(let i=cur.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[cur[i],cur[j]]=[cur[j],cur[i]]}if(cur.every((v,k)=>v===items[k]))[cur[0],cur[1]]=[cur[1],cur[0]];return{tgt:items,cur,sel:-1,solved:!1}},
-   render(st,body,status,onSolve,onSync){
-    const draw=()=>{
-     body.innerHTML=`<div style="padding:8px 10px;background:#080b0a;border:1px solid #9a9e8b33;margin-bottom:10px;font-size:10px;color:#a59e8a">TARGET ORDER: <strong style="color:#ebd79a">${st.tgt.join(" · ")}</strong></div><div class="nmp-grid4">${st.cur.map((v,i)=>`<button type="button" class="nmp-jack${st.sel===i?" sel":v===st.tgt[i]?" ok":""}" data-sr="${i}">${v}</button>`).join("")}</div>`;
-     body.querySelectorAll("[data-sr]").forEach(b=>b.onclick=()=>{if(st.solved)return;const i=Number(b.dataset.sr);if(st.sel===-1){st.sel=i,_nmTone(360,.05),draw();return}if(st.sel===i){st.sel=-1,draw();return}[st.cur[st.sel],st.cur[i]]=[st.cur[i],st.cur[st.sel]];st.sel=-1;if(st.cur.every((v,k)=>v===st.tgt[k])){st.solved=!0,_nmTone(820,.22,"sine",.06),status.textContent=`${title} ALIGNED.`,status.className="nmp-status",onSolve()}else _nmTone(440,.06,"triangle",.04);draw(),onSync()});
+
+ // 24. Fuse-Box Wire Cut Logic
+ window.AKUMU_PUZZLES.wire_defusal={
+  id:"wire_defusal",title:"FUSE-BOX WIRE LOGIC",sub:"Read the 1986 electrician rule and cut the 1 correct wire.",
+  init(rng){
+   const sets=[
+    {wires:["RED","BLUE","BLUE","GREEN"],rule:"If there are 2 BLUE wires, cut the GREEN wire.",ans:3},
+    {wires:["YELLOW","RED","GREEN","RED"],rule:"If there are 2 RED wires, cut the YELLOW wire.",ans:0},
+    {wires:["BLUE","WHITE","RED","YELLOW"],rule:"If there is a WHITE wire and no GREEN, cut the 2nd wire.",ans:1},
+    {wires:["GREEN","GREEN","RED","BLUE"],rule:"If there are 2 GREEN wires, cut the RED wire.",ans:2}
+   ];
+   return{...sets[Math.floor(rng()*sets.length)],cut:[],solved:!1};
+  },
+  render(st,body,status,onSolve,onSync){
+   const hex={RED:"#e57373",BLUE:"#7ab8f5",GREEN:"#88e09b",YELLOW:"#ebd79a",WHITE:"#f4eedb"};
+   const draw=()=>{
+    body.innerHTML=`<div style="padding:10px;background:#080b0a;border:1px solid #9a9e8b33;margin-bottom:10px;font-size:11px;color:#ebd79a">RULE: ${st.rule}</div><div style="display:grid;gap:8px">${st.wires.map((w,i)=>`<button type="button" class="nmp-btn${st.cut.includes(i)?(i===st.ans?" on":" bad"):""}" data-wd="${i}" style="color:${hex[w]}">WIRE ${i+1}: ${w} ${st.cut.includes(i)?"[CUT]":"[CUT WIRE]"}</button>`).join("")}</div>`;
+    body.querySelectorAll("[data-wd]").forEach(b=>b.onclick=()=>{
+     if(st.solved)return;
+     const i=Number(b.dataset.wd);
+     if(i===st.ans){st.cut=[i],st.solved=!0,_nmTone(800,.22,"sine",.06),status.textContent="CORRECT WIRE CUT — ALARM DISARMED!",status.className="nmp-status",onSolve()}
+     else{st.cut=[i],_nmTone(105,.22,"sawtooth",.07),status.textContent="WRONG WIRE — SPARKS! RE-READ THE RULE.",status.className="nmp-status err"}
+     draw(),onSync();
+    });
+   };
+   draw();
+  }
+ };
+
+ // 25. Moving Oscillator Needle Timing Gate
+ window.AKUMU_PUZZLES.needle_timing={
+  id:"needle_timing",title:"OSCILLATOR TIMING GATE",sub:"Press LATCH 3 times while the moving marker is inside the green center zone.",
+  init(){return{hits:0,pos:0,dir:1,solved:!1}},
+  render(st,body,status,onSolve,onSync){
+   clearInterval(window._ntInt);
+   const draw=()=>{
+    const inZ=st.pos>=40&&st.pos<=60;
+    body.innerHTML=`<div style="margin:12px 0;padding:12px;background:#080b0a;border:1px solid #9a9e8b33"><div style="font-size:10px;color:#a59e8a;margin-bottom:8px">LATCHED: ${st.hits} / 3</div><div style="position:relative;height:24px;background:#161b18;border:1px solid #3a423d"><div style="position:absolute;left:40%;width:20%;top:0;bottom:0;background:rgba(88,196,114,.35)"></div><div id="nt-pin" style="position:absolute;left:${st.pos}%;top:-2px;bottom:-2px;width:6px;margin-left:-3px;background:${inZ?"#88e09b":"#ebd79a"}"></div></div></div><div class="nmp-row"><button id="nt-go" class="nmp-btn on" type="button" style="width:100%">LATCH NOW</button></div>`;
+    body.querySelector("#nt-go").onclick=()=>{
+     if(st.solved)return;
+     if(st.pos>=38&&st.pos<=62){
+      st.hits++,_nmTone(540+st.hits*110,.1,"sine",.055);
+      if(st.hits>=3){st.solved=!0,clearInterval(window._ntInt),status.textContent="OSCILLATOR PHASE LOCKED!",status.className="nmp-status",onSolve()}
+      else status.textContent=`Good latch (${st.hits}/3)!`,status.className="nmp-status";
+     }else{_nmTone(120,.15,"sawtooth",.05),st.hits=Math.max(0,st.hits-1),status.textContent="Missed the green zone — try again!",status.className="nmp-status err"}
+     draw(),onSync();
     };
-    draw();
+   };
+   draw();
+   if(!st.solved){
+    window._ntInt=setInterval(()=>{
+     if(f("nm-puzzle-modal").hidden||st.solved){clearInterval(window._ntInt);return}
+     st.pos+=st.dir*4.2;if(st.pos>=98){st.pos=98,st.dir=-1}else if(st.pos<=2){st.pos=2,st.dir=1}
+     const pin=body.querySelector("#nt-pin");
+     if(pin){pin.style.left=st.pos+"%";pin.style.background=(st.pos>=40&&st.pos<=60)?"#88e09b":"#ebd79a"}
+    },32);
    }
-  };
+  }
  };
- // 30 Brand-New 1986 Analog Horror Puzzles (total pool = 50!)
- _addDial("oscilloscope_sync","OSCILLOSCOPE WAVE SYNC","Tune frequency until it matches the target Hz and click LOCK."," Hz",20,120,5);
- _addDial("gramophone_rpm","1986 GRAMOPHONE RPM","Adjust turntable pitch to match the target RPM and click LOCK."," RPM",33,78,3);
- _addDial("sonar_depth","CISTERN SONAR DEPTH","Dial the depth gauge to match the target meters and click LOCK."," m",10,90,5);
- _addDial("steam_bleeder","STEAM BLEEDER VALVE","Set bleed pressure to the target kPa and click LOCK."," kPa",15,85,5);
- _addDial("winch_tension","ELEVATOR WINCH TENSION","Trim cable tension to match target kg and click LOCK."," kg",40,140,5);
- _addDial("barometer_set","1986 BAROMETER CALIBRATION","Match atmospheric pressure to target hPa and click LOCK."," hPa",980,1040,5);
- _addDial("compass_bearing","SUB-LEVEL COMPASS BEARING","Rotate bearing dial to match target degrees and click LOCK.","°",0,345,15);
- _addDial("mirror_angle","OPTICAL MIRROR ANGLE","Tilt laser mirror to match target degrees and click LOCK.","°",10,170,10);
- _addToggle("capacitor_bank","CAPACITOR BANK SWITCH","Flip ON only the required capacitors listed above.",["C1","C2","C3","C4"]);
- _addToggle("transformer_tap","TRANSFORMER COIL TAPS","Engage only the required transformer taps.",["T1","T2","T3","T4"]);
- _addToggle("battery_bus","BACKUP BATTERY BUS","Connect only the required emergency battery cells.",["B1","B2","B3","B4"]);
- _addToggle("relay_matrix","SIGNAL RELAY MATRIX","Switch ON only the required signal relays.",["R1","R2","R3","R4"]);
- _addToggle("phase_inverter","AC PHASE INVERTER","Flip ON only the required phase inverters.",["P1","P2","P3","P4"]);
- _addToggle("ground_fault","GROUND FAULT ISOLATOR","Enable only the required ground fault breakers.",["G1","G2","G3","G4"]);
- _addToggle("fire_alarm_zone","FIRE ALARM ZONE PANEL","Arm only the required 1986 hotel zones.",["Z1","Z2","Z3","Z4"]);
- _addToggle("uv_lamp_check","UV INSPECTION BALLAST","Power ON only the required UV lamp ballasts.",["U1","U2","U3","U4"]);
- _addSeq("intercom_channel","HALLWAY INTERCOM CHANNELS","Press the 4 room channels in the exact sequence shown.",["CH1","CH2","CH3","CH4"]);
- _addSeq("siren_cutoff","ALARM SIREN CUTOFF","Hit the 4 cutoff switches in the exact order shown.",["S1","S2","S3","S4"]);
- _addSeq("room_bell_order","RECEPTION BELL SEQUENCE","Ring the 4 service bells in the exact order shown.",["201","204","207","209"]);
- _addSeq("laundry_chute_code","LAUNDRY CHUTE LATCHES","Trigger the 4 chute latches in the exact order shown.",["L1","L2","L3","L4"]);
- _addSeq("keycard_stripe","MAG-STRIPE ENCODER","Pulse the 4 magnetic tracks in the exact order shown.",["M1","M2","M3","M4"]);
- _addSeq("ph_chemical_mix","CHEMICAL MIXING RATIO","Add the 4 reagents in the exact order shown.",["ACID","SALT","BASE","H2O"]);
- _addSeq("damper_draft","FLUE DAMPER SEQUENCE","Open the 4 flue dampers in the exact order shown.",["D1","D2","D3","D4"]);
- _addSort("tape_splice","MAGNETIC TAPE SPLICE","Swap the 4 tape reels into chronological order.",["1983","1984","1985","1986"]);
- _addSort("gearbox_ratio","GEARBOX RATIO RACK","Swap the 4 brass gears into ascending ratio order.",["1:2","1:4","1:6","1:8"]);
- _addSort("hydraulic_jack","HYDRAULIC LIFT PISTONS","Swap the 4 pistons into ascending order.",["P-10","P-20","P-30","P-40"]);
- _addSort("pendulum_weight","CLOCK PENDULUM WEIGHTS","Swap the 4 brass weights from lightest to heaviest.",["1LB","2LB","3LB","4LB"]);
- _addSort("guest_ledger_audit","GUEST LEDGER AUDIT","Swap the 4 guest slips into room number order.",["R-101","R-105","R-108","R-112"]);
- _addSort("mail_slot_sort","FRONT DESK MAIL SLOTS","Swap the 4 letters into alphabetical pigeonholes.",["BOX A","BOX B","BOX C","BOX D"]);
- _addSort("prism_filter","OPTICAL PRISM FILTERS","Swap the 4 glass filters into spectrum order.",["RED","GOLD","GREEN","BLUE"]);
+
+ // 26. Brass Apothecary Balance Scale
+ window.AKUMU_PUZZLES.balance_scale={
+  id:"balance_scale",title:"BRASS BALANCE SCALE",sub:"Toggle weights (1g, 3g, 7g, 12g) to balance the mystery weight on the left pan.",
+  init(rng){
+   const w=[1,3,7,12],tgts=[4,8,10,11,13,15,16,19,20,22];
+   return{target:tgts[Math.floor(rng()*tgts.length)],weights:w,on:[!1,!1,!1,!1],solved:!1};
+  },
+  render(st,body,status,onSolve,onSync){
+   const draw=()=>{
+    const cur=st.weights.reduce((a,v,i)=>a+(st.on[i]?v:0),0);
+    const tilt=Math.max(-14,Math.min(14,(cur-st.target)*1.4));
+    body.innerHTML=`<div style="padding:14px;background:#080b0a;border:1px solid #9a9e8b33;margin-bottom:10px;text-align:center"><div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:10px"><span>LEFT PAN: <strong style="color:#ebd79a">${st.target}g</strong></span><span>RIGHT PAN: <strong style="color:${cur===st.target?"#88e09b":"#f4eedb"}">${cur}g</strong></span></div><div style="height:6px;background:#c8a665;width:82%;margin:10px auto;transform:rotate(${tilt}deg);transition:transform .15s"></div></div><div class="nmp-grid4">${st.weights.map((v,i)=>`<button type="button" class="nmp-btn${st.on[i]?" on":""}" data-bs="${i}">${v}g<br>${st.on[i]?"ON PAN":"ADD"}</button>`).join("")}</div>`;
+    body.querySelectorAll("[data-bs]").forEach(b=>b.onclick=()=>{
+     if(st.solved)return;
+     const i=Number(b.dataset.bs);st.on[i]=!st.on[i],_nmTone(st.on[i]?420:260,.06,"triangle",.04);
+     const sum=st.weights.reduce((a,v,k)=>a+(st.on[k]?v:0),0);
+     if(sum===st.target){st.solved=!0,_nmTone(800,.22,"sine",.06),status.textContent="SCALE BALANCED — COUNTERWEIGHT RELEASED!",status.className="nmp-status",onSolve()}
+     draw(),onSync();
+    });
+   };
+   draw();
+  }
+ };
 })();
 window._nmWing=null;
 function openNmPuzzle(id){
