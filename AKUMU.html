@@ -6515,6 +6515,94 @@ window.AKUMU_PUZZLES={
  }
 };
 
+(function _registerBatch30Puzzles(){
+ const _addDial=(id,title,sub,unit,min,max,step=1)=>{
+  window.AKUMU_PUZZLES[id]={
+   id,title,sub,
+   init(rng){const steps=Math.max(2,Math.floor((max-min)/step));const t=min+Math.floor(rng()*steps)*step;const start=min+((t-min+Math.floor(steps/2)*step)%(steps*step));return{target:t,val:start,solved:!1}},
+   render(st,body,status,onSolve,onSync){
+    const draw=()=>{
+     const err=Math.abs(st.val-st.target),ok=err<=step;
+     body.innerHTML=`<div style="padding:10px;background:#080b0a;border:1px solid #9a9e8b33;margin-bottom:10px;display:flex;justify-content:space-between"><span>CURRENT: <strong style="color:${ok?"#88e09b":"#ebd79a"}">${st.val}${unit}</strong></span><span>TARGET: <strong style="color:#ebd79a">${st.target}${unit}</strong></span></div><div class="nmp-row"><span>ADJUST</span><input id="d30-r" type="range" min="${min}" max="${max}" step="${step}" value="${st.val}"><button id="d30-ok" class="nmp-btn${ok?" on":""}" type="button">LOCK</button></div>`;
+     body.querySelector("#d30-r").oninput=e=>{st.val=Number(e.target.value),_nmTone(280+((st.val-min)/Math.max(1,max-min))*420,.04,"sine",.03),draw(),onSync()};
+     body.querySelector("#d30-ok").onclick=()=>{if(st.solved)return;if(Math.abs(st.val-st.target)<=step){st.solved=!0,_nmTone(780,.22,"sine",.06),status.textContent=`${title} LOCKED AT ${st.target}${unit}.`,status.className="nmp-status",onSolve()}else{_nmTone(120,.14,"sawtooth",.05),status.textContent=`Match ${st.target}${unit} before locking.`,status.className="nmp-status err"}draw(),onSync()};
+    };
+    draw();
+   }
+  };
+ };
+ const _addToggle=(id,title,sub,labels)=>{
+  window.AKUMU_PUZZLES[id]={
+   id,title,sub,
+   init(rng){const tgt=labels.map(()=>rng()<.5);if(!tgt.some(Boolean))tgt[0]=!0;return{tgt,cur:labels.map(()=>!1),solved:!1}},
+   render(st,body,status,onSolve,onSync){
+    const draw=()=>{
+     body.innerHTML=`<div style="padding:8px 10px;background:#080b0a;border:1px solid #9a9e8b33;margin-bottom:10px;font-size:10px;color:#a59e8a">REQUIRED ON: <strong style="color:#ebd79a">${labels.filter((_,i)=>st.tgt[i]).join(" · ")}</strong></div><div class="nmp-grid4">${labels.map((lb,i)=>`<button type="button" class="nmp-btn${st.cur[i]?" on":""}" data-tg="${i}">${lb}<br>${st.cur[i]?"ON":"OFF"}</button>`).join("")}</div>`;
+     body.querySelectorAll("[data-tg]").forEach(b=>b.onclick=()=>{if(st.solved)return;const i=Number(b.dataset.tg);st.cur[i]=!st.cur[i],_nmTone(st.cur[i]?460:240,.06,"triangle",.04);if(st.cur.every((v,k)=>v===st.tgt[k])){st.solved=!0,_nmTone(800,.22,"sine",.06),status.textContent=`${title} STABILIZED.`,status.className="nmp-status",onSolve()}draw(),onSync()});
+    };
+    draw();
+   }
+  };
+ };
+ const _addSeq=(id,title,sub,items)=>{
+  window.AKUMU_PUZZLES[id]={
+   id,title,sub,
+   init(rng){const seq=[];for(let i=0;i<4;i++)seq.push(items[Math.floor(rng()*items.length)]);return{seq,got:[],solved:!1}},
+   render(st,body,status,onSolve,onSync){
+    const draw=()=>{
+     body.innerHTML=`<div style="padding:10px;background:#080b0a;border:1px solid #9a9e8b33;margin-bottom:10px;font-size:11px"><div>ORDER: <strong style="color:#ebd79a">${st.seq.join(" -> ")}</strong></div><div style="margin-top:5px">INPUT: <strong style="color:${st.solved?"#88e09b":"#f4eedb"}">${st.got.join(" -> ")||"..."}</strong></div></div><div class="nmp-grid4">${items.map((it,i)=>`<button type="button" class="nmp-jack" data-sq="${it}">${it}</button>`).join("")}</div>`;
+     body.querySelectorAll("[data-sq]").forEach(b=>b.onclick=()=>{if(st.solved)return;const k=b.dataset.sq;_nmTone(320+items.indexOf(k)*95,.07,"sine",.045);if(k===st.seq[st.got.length]){st.got.push(k);if(st.got.length===st.seq.length){st.solved=!0,_nmTone(820,.22,"sine",.06),status.textContent=`${title} VERIFIED.`,status.className="nmp-status",onSolve()}}else{_nmTone(115,.16,"sawtooth",.05),st.got=[],status.textContent="Wrong order — reset.",status.className="nmp-status err"}draw(),onSync()});
+    };
+    draw();
+   }
+  };
+ };
+ const _addSort=(id,title,sub,items)=>{
+  window.AKUMU_PUZZLES[id]={
+   id,title,sub,
+   init(rng){const cur=[...items];for(let i=cur.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[cur[i],cur[j]]=[cur[j],cur[i]]}if(cur.every((v,k)=>v===items[k]))[cur[0],cur[1]]=[cur[1],cur[0]];return{tgt:items,cur,sel:-1,solved:!1}},
+   render(st,body,status,onSolve,onSync){
+    const draw=()=>{
+     body.innerHTML=`<div style="padding:8px 10px;background:#080b0a;border:1px solid #9a9e8b33;margin-bottom:10px;font-size:10px;color:#a59e8a">TARGET ORDER: <strong style="color:#ebd79a">${st.tgt.join(" · ")}</strong></div><div class="nmp-grid4">${st.cur.map((v,i)=>`<button type="button" class="nmp-jack${st.sel===i?" sel":v===st.tgt[i]?" ok":""}" data-sr="${i}">${v}</button>`).join("")}</div>`;
+     body.querySelectorAll("[data-sr]").forEach(b=>b.onclick=()=>{if(st.solved)return;const i=Number(b.dataset.sr);if(st.sel===-1){st.sel=i,_nmTone(360,.05),draw();return}if(st.sel===i){st.sel=-1,draw();return}[st.cur[st.sel],st.cur[i]]=[st.cur[i],st.cur[st.sel]];st.sel=-1;if(st.cur.every((v,k)=>v===st.tgt[k])){st.solved=!0,_nmTone(820,.22,"sine",.06),status.textContent=`${title} ALIGNED.`,status.className="nmp-status",onSolve()}else _nmTone(440,.06,"triangle",.04);draw(),onSync()});
+    };
+    draw();
+   }
+  };
+ };
+ // 30 Brand-New 1986 Analog Horror Puzzles (total pool = 50!)
+ _addDial("oscilloscope_sync","OSCILLOSCOPE WAVE SYNC","Tune frequency until it matches the target Hz and click LOCK."," Hz",20,120,5);
+ _addDial("gramophone_rpm","1986 GRAMOPHONE RPM","Adjust turntable pitch to match the target RPM and click LOCK."," RPM",33,78,3);
+ _addDial("sonar_depth","CISTERN SONAR DEPTH","Dial the depth gauge to match the target meters and click LOCK."," m",10,90,5);
+ _addDial("steam_bleeder","STEAM BLEEDER VALVE","Set bleed pressure to the target kPa and click LOCK."," kPa",15,85,5);
+ _addDial("winch_tension","ELEVATOR WINCH TENSION","Trim cable tension to match target kg and click LOCK."," kg",40,140,5);
+ _addDial("barometer_set","1986 BAROMETER CALIBRATION","Match atmospheric pressure to target hPa and click LOCK."," hPa",980,1040,5);
+ _addDial("compass_bearing","SUB-LEVEL COMPASS BEARING","Rotate bearing dial to match target degrees and click LOCK.","°",0,345,15);
+ _addDial("mirror_angle","OPTICAL MIRROR ANGLE","Tilt laser mirror to match target degrees and click LOCK.","°",10,170,10);
+ _addToggle("capacitor_bank","CAPACITOR BANK SWITCH","Flip ON only the required capacitors listed above.",["C1","C2","C3","C4"]);
+ _addToggle("transformer_tap","TRANSFORMER COIL TAPS","Engage only the required transformer taps.",["T1","T2","T3","T4"]);
+ _addToggle("battery_bus","BACKUP BATTERY BUS","Connect only the required emergency battery cells.",["B1","B2","B3","B4"]);
+ _addToggle("relay_matrix","SIGNAL RELAY MATRIX","Switch ON only the required signal relays.",["R1","R2","R3","R4"]);
+ _addToggle("phase_inverter","AC PHASE INVERTER","Flip ON only the required phase inverters.",["P1","P2","P3","P4"]);
+ _addToggle("ground_fault","GROUND FAULT ISOLATOR","Enable only the required ground fault breakers.",["G1","G2","G3","G4"]);
+ _addToggle("fire_alarm_zone","FIRE ALARM ZONE PANEL","Arm only the required 1986 hotel zones.",["Z1","Z2","Z3","Z4"]);
+ _addToggle("uv_lamp_check","UV INSPECTION BALLAST","Power ON only the required UV lamp ballasts.",["U1","U2","U3","U4"]);
+ _addSeq("intercom_channel","HALLWAY INTERCOM CHANNELS","Press the 4 room channels in the exact sequence shown.",["CH1","CH2","CH3","CH4"]);
+ _addSeq("siren_cutoff","ALARM SIREN CUTOFF","Hit the 4 cutoff switches in the exact order shown.",["S1","S2","S3","S4"]);
+ _addSeq("room_bell_order","RECEPTION BELL SEQUENCE","Ring the 4 service bells in the exact order shown.",["201","204","207","209"]);
+ _addSeq("laundry_chute_code","LAUNDRY CHUTE LATCHES","Trigger the 4 chute latches in the exact order shown.",["L1","L2","L3","L4"]);
+ _addSeq("keycard_stripe","MAG-STRIPE ENCODER","Pulse the 4 magnetic tracks in the exact order shown.",["M1","M2","M3","M4"]);
+ _addSeq("ph_chemical_mix","CHEMICAL MIXING RATIO","Add the 4 reagents in the exact order shown.",["ACID","SALT","BASE","H2O"]);
+ _addSeq("damper_draft","FLUE DAMPER SEQUENCE","Open the 4 flue dampers in the exact order shown.",["D1","D2","D3","D4"]);
+ _addSort("tape_splice","MAGNETIC TAPE SPLICE","Swap the 4 tape reels into chronological order.",["1983","1984","1985","1986"]);
+ _addSort("gearbox_ratio","GEARBOX RATIO RACK","Swap the 4 brass gears into ascending ratio order.",["1:2","1:4","1:6","1:8"]);
+ _addSort("hydraulic_jack","HYDRAULIC LIFT PISTONS","Swap the 4 pistons into ascending order.",["P-10","P-20","P-30","P-40"]);
+ _addSort("pendulum_weight","CLOCK PENDULUM WEIGHTS","Swap the 4 brass weights from lightest to heaviest.",["1LB","2LB","3LB","4LB"]);
+ _addSort("guest_ledger_audit","GUEST LEDGER AUDIT","Swap the 4 guest slips into room number order.",["R-101","R-105","R-108","R-112"]);
+ _addSort("mail_slot_sort","FRONT DESK MAIL SLOTS","Swap the 4 letters into alphabetical pigeonholes.",["BOX A","BOX B","BOX C","BOX D"]);
+ _addSort("prism_filter","OPTICAL PRISM FILTERS","Swap the 4 glass filters into spectrum order.",["RED","GOLD","GREEN","BLUE"]);
+})();
+
 (function _registerUniqueMechanics(){
  // 21. 3x3 Relay Lights-Out (guaranteed solvable via reverse-toggle generation)
  window.AKUMU_PUZZLES.lights_out_grid={
