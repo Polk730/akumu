@@ -6896,6 +6896,24 @@ function reconcileRemoteProgress(pr,who="Teammate"){
   }
  }
 }
+function _applySSS(mat,tintHex=16758148,wrap=.45,strength=.38){
+ if(!mat||mat._hasSSS)return mat;
+ mat._hasSSS=!0;
+ const tint=new ZA(tintHex);
+ mat.onBeforeCompile=sh=>{
+  sh.uniforms.uSssColor={value:tint};
+  sh.uniforms.uSssWrap={value:wrap};
+  sh.uniforms.uSssStrength={value:strength};
+  sh.fragmentShader="uniform vec3 uSssColor;\nuniform float uSssWrap;\nuniform float uSssStrength;\n"+sh.fragmentShader;
+  sh.fragmentShader=sh.fragmentShader.replace(
+   "#include <opaque_fragment>",
+   "vec3 _sssN=normalize(vNormal);\nvec3 _sssV=normalize(vViewPosition);\nfloat _sssBack=pow(clamp(dot(_sssV,-_sssN)*uSssWrap+(1.0-uSssWrap),0.0,1.0),2.2);\noutgoingLight+=uSssColor*_sssBack*uSssStrength;\n#include <opaque_fragment>"
+  );
+ };
+ mat.customProgramCacheKey=()=>"akumu_sss_"+tintHex+"_"+wrap+"_"+strength;
+ mat.needsUpdate=!0;
+ return mat;
+}
 function _nmHeightToAO(srcTex,minAO=.58,maxAO=1){
  try{
   const srcCv=srcTex?.image;if(!srcCv)return null;
@@ -6989,7 +7007,7 @@ function _nmPlaqueMat(lines,bg="#181510",fg="#e8dec4",accent="#cfa962"){
    c.fillText(ln,w/2,56+i*44,w-60);
   });
  });
- return new Lt({map:tx,roughness:.58,metalness:.32});
+ return _applySSS(new Lt({map:tx,roughness:.58,metalness:.32}),16441530,.4,.12);
 }
 function _nmArtMat(variant,rng){
  const tx=_nmMakeTex(384,256,(c,w,h)=>{
@@ -7082,8 +7100,8 @@ function buildNightmareWing(){
  });
  carpTex.wrapS=carpTex.wrapT=1e3,carpTex.repeat.set(1.5,1.5);
  const carpNorm=_nmHeightToNormal(carpTex,2.0),carpRough=_nmHeightToRoughness(carpTex,.82,1),carpAO=_nmHeightToAO(carpTex,.62,1);const carpetMat=new Lt({map:carpTex,normalMap:carpNorm||clothT.normal,normalScale:new Ut(.42,.42),roughnessMap:carpRough||void 0,aoMap:carpAO||void 0,aoMapIntensity:.55,roughness:1});
- const lampGlassMat=new Lt({color:16577492,emissive:16113340,emissiveIntensity:1.25,roughness:.28});
- const sconceGlassMat=new Lt({color:16574916,emissive:15583354,emissiveIntensity:1.1,roughness:.35});
+ const lampGlassMat=_applySSS(new Lt({color:16577492,emissive:16113340,emissiveIntensity:1.25,roughness:.28}),16766340,.65,.42);
+ const sconceGlassMat=_applySSS(new Lt({color:16574916,emissive:15583354,emissiveIntensity:1.1,roughness:.35}),16758148,.6,.38);
  const hemi=new Dp(13946796,3553334,.78);grp.add(hemi);
  const nmDir=new Wo(16378328,.62);
  nmDir.position.set(8,14,48);
