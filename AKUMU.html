@@ -6896,6 +6896,24 @@ function reconcileRemoteProgress(pr,who="Teammate"){
   }
  }
 }
+function _applyFresnelRim(mat,tintHex=13951443,power=3.0,strength=.34){
+ if(!mat||mat._hasFresnel)return mat;
+ mat._hasFresnel=!0;
+ const tint=new ZA(tintHex);
+ mat.onBeforeCompile=sh=>{
+  sh.uniforms.uRimColor={value:tint};
+  sh.uniforms.uRimPower={value:power};
+  sh.uniforms.uRimStrength={value:strength};
+  sh.fragmentShader="uniform vec3 uRimColor;\nuniform float uRimPower;\nuniform float uRimStrength;\n"+sh.fragmentShader;
+  sh.fragmentShader=sh.fragmentShader.replace(
+   "#include <opaque_fragment>",
+   "vec3 _frN=normalize(vNormal);\nvec3 _frV=normalize(vViewPosition);\nfloat _frAmt=pow(1.0-clamp(abs(dot(_frN,_frV)),0.0,1.0),uRimPower);\noutgoingLight+=uRimColor*_frAmt*uRimStrength;\n#include <opaque_fragment>"
+  );
+ };
+ mat.customProgramCacheKey=()=>"akumu_fresnel_"+tintHex+"_"+power+"_"+strength;
+ mat.needsUpdate=!0;
+ return mat;
+}
 function _applySSS(mat,tintHex=16758148,wrap=.45,strength=.38){
  if(!mat||mat._hasSSS)return mat;
  mat._hasSSS=!0;
@@ -7087,9 +7105,9 @@ function buildNightmareWing(){
  const trimMat=new Lt({color:5717562,map:woodT.color,normalMap:woodT.normal,normalScale:new Ut(.18,.18),roughnessMap:woodT.roughness,roughness:.56});
  const floorMat=new Lt({color:3088156,map:woodT.color,normalMap:woodT.normal,normalScale:new Ut(.16,.16),roughnessMap:woodT.roughness,roughness:.82});
  const ceilMat=new Lt({color:8025962,map:plasterT.color,normalMap:plasterT.normal,normalScale:new Ut(.15,.15),roughnessMap:plasterT.roughness,roughness:.94});
- const metalMat=new Lt({color:7566452,map:metalT.color,normalMap:metalT.normal,normalScale:new Ut(.22,.22),roughnessMap:metalT.roughness,roughness:.42,metalness:.74});
- const brassMat=new Lt({color:13214552,map:metalT.color,normalMap:metalT.normal,roughness:.36,metalness:.82});
- const propMat=new Lt({color:4075564,map:woodT.color,normalMap:woodT.normal,normalScale:new Ut(.16,.16),roughness:.64,metalness:.18});
+ const metalMat=_applyFresnelRim(new Lt({color:7566452,map:metalT.color,normalMap:metalT.normal,normalScale:new Ut(.22,.22),roughnessMap:metalT.roughness,roughness:.42,metalness:.74}),11986678,2.8,.36);
+ const brassMat=_applyFresnelRim(new Lt({color:13214552,map:metalT.color,normalMap:metalT.normal,roughness:.36,metalness:.82}),16441530,2.6,.42);
+ const propMat=_applyFresnelRim(new Lt({color:4075564,map:woodT.color,normalMap:woodT.normal,normalScale:new Ut(.16,.16),roughness:.64,metalness:.18}),13417648,3.2,.24);
  const hazardMat=_nmHazardMat();
  const carpTex=_nmMakeTex(512,512,(c,w,h)=>{
   c.fillStyle="#52242a",c.fillRect(0,0,w,h);
