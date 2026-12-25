@@ -7085,6 +7085,17 @@ function buildNightmareWing(){
  const lampGlassMat=new Lt({color:16577492,emissive:16113340,emissiveIntensity:1.25,roughness:.28});
  const sconceGlassMat=new Lt({color:16574916,emissive:15583354,emissiveIntensity:1.1,roughness:.35});
  const hemi=new Dp(13946796,3553334,.78);grp.add(hemi);
+ const nmDir=new Wo(16378328,.62);
+ nmDir.position.set(8,14,48);
+ nmDir.castShadow=!0;
+ nmDir.shadow.mapSize.set(1024,1024);
+ nmDir.shadow.radius=4;
+ nmDir.shadow.bias=-.0005;
+ nmDir.shadow.normalBias=.025;
+ nmDir.shadow.camera.near=2;nmDir.shadow.camera.far=48;
+ nmDir.shadow.camera.left=-18;nmDir.shadow.camera.right=18;
+ nmDir.shadow.camera.top=18;nmDir.shadow.camera.bottom=-18;
+ grp.add(nmDir);grp.add(nmDir.target);nmDir.target.position.set(0,0,50);
  const wallMatInd=new Lt({color:5661012,map:plasterT.color,normalMap:plasterT.normal,normalScale:new Ut(.24,.24),roughness:.94});
  const wallMatRed=new Lt({color:4268582,map:plasterT.color,normalMap:plasterT.normal,normalScale:new Ut(.38,.38),roughness:.92});
  const wallMatArch=new Lt({color:8943188,map:wpTex,bumpMap:wpTex,bumpScale:.01,roughness:.88});
@@ -7422,7 +7433,7 @@ function buildNightmareWing(){
    else if(wallChoice==="N"){stGrp.position.set(cx,baseY,cz-(CELL/2-.56));stGrp.rotation.y=-Math.PI/2}
    else{stGrp.position.set(cx,baseY,cz+(CELL/2-.56));stGrp.rotation.y=Math.PI/2}
    grp.add(stGrp);
-   const desk=new St(new SA(.84,.95,1.38),propMat);desk.position.set(0,.475,0),desk.receiveShadow=!0,stGrp.add(desk);
+   const desk=new St(new SA(.84,.95,1.38),propMat);desk.position.set(0,.475,0),desk.castShadow=desk.receiveShadow=!0,stGrp.add(desk);
    const ledMat=new Lt({color:13382451,emissive:11141120,emissiveIntensity:1.1,roughness:.35});
    const led=new St(new SA(.14,.14,.14),ledMat);led.position.set(0,1.06,.56),stGrp.add(led);
    const vPipe=new St(new dA(.034,.034,H-.95,8),metalMat);vPipe.position.set(-.36,(H+.95)/2,-.58),stGrp.add(vPipe);
