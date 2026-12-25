@@ -6896,6 +6896,35 @@ function reconcileRemoteProgress(pr,who="Teammate"){
   }
  }
 }
+function _nmHeightToNormal(srcTex,strength=2.2){
+ try{
+  const srcCv=srcTex?.image;if(!srcCv)return null;
+  const w=Math.min(256,srcCv.width||256),h=Math.min(256,srcCv.height||256);
+  const tmp=document.createElement("canvas");tmp.width=w,tmp.height=h;
+  const tctx=tmp.getContext("2d");tctx.drawImage(srcCv,0,0,w,h);
+  const sd=tctx.getImageData(0,0,w,h).data;
+  const out=document.createElement("canvas");out.width=w,out.height=h;
+  const octx=out.getContext("2d"),img=octx.createImageData(w,h),od=img.data;
+  const lum=(x,y)=>{const xx=(x+w)%w,yy=(y+h)%h,i=(yy*w+xx)*4;return(sd[i]*.299+sd[i+1]*.587+sd[i+2]*.114)/255};
+  for(let y=0;y<h;y++){
+   for(let x=0;x<w;x++){
+    const dx=(lum(x+1,y)-lum(x-1,y))*strength;
+    const dy=(lum(x,y+1)-lum(x,y-1))*strength;
+    const inv=1/Math.hypot(dx,dy,1);
+    const nx=-dx*inv,ny=-dy*inv,nz=inv;
+    const i=(y*w+x)*4;
+    od[i]=Math.round((nx*.5+.5)*255);
+    od[i+1]=Math.round((ny*.5+.5)*255);
+    od[i+2]=Math.round((nz*.5+.5)*255);
+    od[i+3]=255;
+   }
+  }
+  octx.putImageData(img,0,0);
+  const nt=new DA(out);nt.wrapS=nt.wrapT=1e3;
+  srcTex.repeat&&nt.repeat.copy(srcTex.repeat);
+  return nt;
+ }catch{return null}
+}
 function _nmMakeTex(w,h,draw){
  const cv=document.createElement("canvas");cv.width=w,cv.height=h;
  draw(cv.getContext("2d"),w,h);
@@ -6988,7 +7017,7 @@ function buildNightmareWing(){
   }
  });
  wpTex.wrapS=wpTex.wrapT=1e3,wpTex.repeat.set(2,1.25);
- const wallMat=new Lt({map:wpTex,bumpMap:wpTex,bumpScale:.009,roughness:.9});
+ const wpNorm=_nmHeightToNormal(wpTex,2.6);const wallMat=new Lt({map:wpTex,normalMap:wpNorm||void 0,normalScale:new Ut(.55,.55),roughness:.9});
  const woodT=Za("wood"),plasterT=Za("plaster"),metalT=Za("metal"),clothT=Za("cloth");
  const wainMat=new Lt({color:3415842,map:woodT.color,normalMap:woodT.normal,normalScale:new Ut(.2,.2),roughnessMap:woodT.roughness,roughness:.74});
  const trimMat=new Lt({color:5717562,map:woodT.color,normalMap:woodT.normal,normalScale:new Ut(.18,.18),roughnessMap:woodT.roughness,roughness:.56});
@@ -7006,12 +7035,12 @@ function buildNightmareWing(){
   for(let y=64;y<h;y+=128)for(let x=64;x<w;x+=128){c.save(),c.translate(x,y),c.rotate(Math.PI/4),c.strokeRect(-26,-26,52,52),c.restore()}
  });
  carpTex.wrapS=carpTex.wrapT=1e3,carpTex.repeat.set(1.5,1.5);
- const carpetMat=new Lt({map:carpTex,normalMap:clothT.normal,normalScale:new Ut(.15,.15),roughness:.97});
+ const carpNorm=_nmHeightToNormal(carpTex,2.0);const carpetMat=new Lt({map:carpTex,normalMap:carpNorm||clothT.normal,normalScale:new Ut(.42,.42),roughness:.97});
  const lampGlassMat=new Lt({color:16577492,emissive:16113340,emissiveIntensity:1.25,roughness:.28});
  const sconceGlassMat=new Lt({color:16574916,emissive:15583354,emissiveIntensity:1.1,roughness:.35});
  const hemi=new Dp(13946796,3553334,.78);grp.add(hemi);
  const wallMatInd=new Lt({color:5661012,map:plasterT.color,normalMap:plasterT.normal,normalScale:new Ut(.24,.24),roughness:.94});
- const wallMatRed=new Lt({color:4268582,map:plasterT.color,normalMap:plasterT.normal,normalScale:new Ut(.2,.2),roughness:.92});
+ const wallMatRed=new Lt({color:4268582,map:plasterT.color,normalMap:plasterT.normal,normalScale:new Ut(.38,.38),roughness:.92});
  const wallMatArch=new Lt({color:8943188,map:wpTex,bumpMap:wpTex,bumpScale:.01,roughness:.88});
  const wallMatTile=new Lt({color:4413264,map:plasterT.color,normalMap:plasterT.normal,normalScale:new Ut(.22,.22),roughness:.76});
  const floorMatStone=new Lt({color:2698026,map:plasterT.color,normalMap:plasterT.normal,normalScale:new Ut(.22,.22),roughness:.92});
