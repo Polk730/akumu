@@ -6896,6 +6896,32 @@ function reconcileRemoteProgress(pr,who="Teammate"){
   }
  }
 }
+function _nmHeightToAO(srcTex,minAO=.58,maxAO=1){
+ try{
+  const srcCv=srcTex?.image;if(!srcCv)return null;
+  const w=Math.min(256,srcCv.width||256),h=Math.min(256,srcCv.height||256);
+  const tmp=document.createElement("canvas");tmp.width=w,tmp.height=h;
+  const tctx=tmp.getContext("2d");tctx.drawImage(srcCv,0,0,w,h);
+  const sd=tctx.getImageData(0,0,w,h).data;
+  const out=document.createElement("canvas");out.width=w,out.height=h;
+  const octx=out.getContext("2d"),img=octx.createImageData(w,h),od=img.data;
+  const lum=(x,y)=>{const xx=(x+w)%w,yy=(y+h)%h,i=(yy*w+xx)*4;return(sd[i]*.299+sd[i+1]*.587+sd[i+2]*.114)/255};
+  for(let y=0;y<h;y++){
+   for(let x=0;x<w;x++){
+    const c=lum(x,y);
+    const avg=(lum(x-2,y)+lum(x+2,y)+lum(x,y-2)+lum(x,y+2))*.25;
+    const cav=Math.max(0,avg-c)*1.8;
+    const ao=Math.max(minAO,Math.min(maxAO,1-cav*(1-minAO)));
+    const v=Math.round(ao*255),i=(y*w+x)*4;
+    od[i]=od[i+1]=od[i+2]=v;od[i+3]=255;
+   }
+  }
+  octx.putImageData(img,0,0);
+  const at=new DA(out);at.wrapS=at.wrapT=1e3;
+  srcTex.repeat&&at.repeat.copy(srcTex.repeat);
+  return at;
+ }catch{return null}
+}
 function _nmHeightToRoughness(srcTex,minR=.68,maxR=.98){
  try{
   const srcCv=srcTex?.image;if(!srcCv)return null;
@@ -7037,7 +7063,7 @@ function buildNightmareWing(){
   }
  });
  wpTex.wrapS=wpTex.wrapT=1e3,wpTex.repeat.set(2,1.25);
- const wpNorm=_nmHeightToNormal(wpTex,2.6),wpRough=_nmHeightToRoughness(wpTex,.68,.96);const wallMat=new Lt({map:wpTex,normalMap:wpNorm||void 0,normalScale:new Ut(.55,.55),roughnessMap:wpRough||void 0,roughness:.95});
+ const wpNorm=_nmHeightToNormal(wpTex,2.6),wpRough=_nmHeightToRoughness(wpTex,.68,.96),wpAO=_nmHeightToAO(wpTex,.55,1);const wallMat=new Lt({map:wpTex,normalMap:wpNorm||void 0,normalScale:new Ut(.55,.55),roughnessMap:wpRough||void 0,aoMap:wpAO||void 0,aoMapIntensity:.65,roughness:.95});
  const woodT=Za("wood"),plasterT=Za("plaster"),metalT=Za("metal"),clothT=Za("cloth");
  const wainMat=new Lt({color:3415842,map:woodT.color,normalMap:woodT.normal,normalScale:new Ut(.2,.2),roughnessMap:woodT.roughness,roughness:.74});
  const trimMat=new Lt({color:5717562,map:woodT.color,normalMap:woodT.normal,normalScale:new Ut(.18,.18),roughnessMap:woodT.roughness,roughness:.56});
@@ -7055,7 +7081,7 @@ function buildNightmareWing(){
   for(let y=64;y<h;y+=128)for(let x=64;x<w;x+=128){c.save(),c.translate(x,y),c.rotate(Math.PI/4),c.strokeRect(-26,-26,52,52),c.restore()}
  });
  carpTex.wrapS=carpTex.wrapT=1e3,carpTex.repeat.set(1.5,1.5);
- const carpNorm=_nmHeightToNormal(carpTex,2.0),carpRough=_nmHeightToRoughness(carpTex,.82,1);const carpetMat=new Lt({map:carpTex,normalMap:carpNorm||clothT.normal,normalScale:new Ut(.42,.42),roughnessMap:carpRough||void 0,roughness:1});
+ const carpNorm=_nmHeightToNormal(carpTex,2.0),carpRough=_nmHeightToRoughness(carpTex,.82,1),carpAO=_nmHeightToAO(carpTex,.62,1);const carpetMat=new Lt({map:carpTex,normalMap:carpNorm||clothT.normal,normalScale:new Ut(.42,.42),roughnessMap:carpRough||void 0,aoMap:carpAO||void 0,aoMapIntensity:.55,roughness:1});
  const lampGlassMat=new Lt({color:16577492,emissive:16113340,emissiveIntensity:1.25,roughness:.28});
  const sconceGlassMat=new Lt({color:16574916,emissive:15583354,emissiveIntensity:1.1,roughness:.35});
  const hemi=new Dp(13946796,3553334,.78);grp.add(hemi);
@@ -7143,6 +7169,8 @@ function buildNightmareWing(){
   bs.position.set(isX?wx+inOff*1.12:wx,baseY+.055+yOff,isX?wz:wz+inOff*1.12),grp.add(bs);
   const crown=new St(new SA(isX?.06:wLen,.08,isX?wLen:.06),trimMat);
   crown.position.set(isX?wx+inOff*1.15:wx,H-.04+yOff,isX?wz:wz+inOff*1.15),grp.add(crown);
+  const aoStrip=new St(new SA(isX?.26:wLen,.008,isX?wLen:.26),new Lt({color:0,transparent:!0,opacity:.34,roughness:1,depthWrite:!1}));
+  aoStrip.position.set(isX?wx+inOff*2.1:wx,baseY+.005+yOff,isX?wz:wz+inOff*2.1),grp.add(aoStrip);
   // Extended collider prevents diagonal corner clipping
   if(isX)boxes.push({minX:wx-.14,maxX:wx+.14,minZ:cz-CELL/2-.18,maxZ:cz+CELL/2+.18});
   else boxes.push({minX:cx-CELL/2-.18,maxX:cx+CELL/2+.18,minZ:wz-.14,maxZ:wz+.14});
